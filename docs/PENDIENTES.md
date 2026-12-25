@@ -186,6 +186,12 @@ Con eso Claude sube las muestras y el modelo, y las apps los descargan la primer
 8. **Tutorial** (modo espera con el teclado): más adelante, como pidió Jacobo.
 
 ### Por construir
+- **Pedidos de Jacobo del 2026-12-25 (anotados, sin empezar; él avisa cuándo seguir):**
+  1. **Revisar otra vez el panel de ajustes.** Cree que hay un error: sale el mismo panel para todos los instrumentos, aunque hay funciones que solo existen en algunos. Cada instrumento (piano, guitarra, bajo, ukelele, batería) debe mostrar solo lo suyo. Primer paso: recorrer los cinco y anotar qué opción sobra o falta en cada uno.
+  2. **Notas que caen en la batería:** mejorar el diseño; "brillan mucho y se ven muy genéricas". Bajar el brillo y darles forma propia por pieza. Falta confirmar si habla de la vista de carriles, de la 3D o de las dos: revisar ambas.
+  3. **Tutorial guiado dentro de las apps** (PC y celular): que lleve de la mano por las funciones la primera vez, se pueda saltar y se pueda volver a ver.
+  4. **Repasar las partituras de todos los instrumentos:** que salgan bien piano, guitarra, bajo, ukelele y batería, en pantalla y al exportar (PDF y MusicXML).
+- **Quedó a medias al pausar el 2026-12-25 (versión 0.3.0):** correr las pruebas del navegador que faltan (se detuvieron al empezar; solo `fase11` e `instrumentos` están en verde, y de antes de los últimos cambios), compilar el instalador de PC y el APK, y subir la versión a GitHub si Jacobo lo aprueba (los actualizadores dependen de eso). La 0.3.0 trae el arreglo del video de piano sin sonido (BUG-014).
 - **Fase 8 (apps), lo que falta:**
   - El sonido del piano (Salamander) todavía se baja de internet la primera vez: meterlo en las apps para que funcionen 100 % sin conexión (P15).
   - En la app de PC, el modelo de piano corriendo nativo (`onnxruntime-node`): de ~0,15× a ~2× tiempo real en el portátil de Jacobo.
