@@ -57,16 +57,17 @@ import { planearMano } from './dedos3d';
 import type { PlanMano } from './dedos3d';
 import { ManoGuitarra, materialMano, vestirMano } from './mano3d';
 import { presencia } from './presencia';
-import { focoEn, zonasCamara } from './zonas';
+import { aperturaEn, focoEn, zonasCamara } from './zonas';
 import type { ZonaCamara } from './zonas';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as clonarConHuesos } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { alinear } from './alinear';
 import { leerRecorridos, puntoCuerda, radioCuerda, trazoCuerda, tuboCuerda } from './cuerdas';
 import type { Recorridos } from './cuerdas';
 import { espacio } from './espacio';
 import { estudio } from './estudio';
 import { madera as crearMadera } from './madera';
-import { desplazamientoBend, nombreTecnica, suave } from './tecnicas3d';
+import { desplazamientoBend, nombreTecnica, suave, tramoSlide } from './tecnicas3d';
 import { ponerNeon } from './neon';
 import { PasoEscena } from './pasoEscena';
 import { Ritmo } from './ritmo';
@@ -219,6 +220,9 @@ export class Guitarra3D {
   private manoQueToca: ManoGuitarra | null = null;
   /** Qué dedo pisa cada nota y dónde va la mano, para toda la pieza. */
   private planMano: PlanMano | null = null;
+  /** La derecha, que entra sobre el mástil en el tapping, y sus dedos. */
+  private manoTapping: ManoGuitarra | null = null;
+  private planTapping: PlanMano | null = null;
   /** Púa translúcida: va a la cuerda que se pulsa y la cruza en cada golpe (con la mano). */
   private pua: Mesh | null = null;
   private puaZ = 0;
@@ -365,11 +369,13 @@ export class Guitarra3D {
         start: n.start,
         x: centroTraste(n.traste),
         alAire: n.traste === 0,
+        tap: n.tecnica === 'tap',
       })),
     );
     this.antes = Math.max(0, INTRO + RESPIRO - (lista[0]?.start ?? INTRO + RESPIRO));
     const acordes = bajo ? [] : acordesDeGuitarra(conTraste, AFINACIONES.estandar, pulsos);
     this.planMano = planearMano(lista, acordes);
+    this.planTapping = planearMano(lista, [], 'derecha');
     this.panel.setDatos({
       cuerdas,
       afinacion: bajo ? AFINACIONES.bajo : AFINACIONES.estandar,
@@ -571,13 +577,19 @@ export class Guitarra3D {
         mixer.clipAction(clip).play();
         mixer.setTime(POSE_GARRA);
       }
-      const vidrio = materialMano(0xbfefff);
-      vestirMano(escena, vidrio);
-      const dedos = new Group();
-      dedos.add(escena);
-      this.manoQueToca = new ManoGuitarra(dedos, vidrio);
       this.mano = new Group();
-      this.mano.add(dedos);
+      const vestida = (raiz: Object3D, lado: 'izquierda' | 'derecha') => {
+        const vidrio = materialMano(0xbfefff);
+        vestirMano(raiz, vidrio);
+        const dedos = new Group();
+        dedos.add(raiz);
+        this.mano!.add(dedos);
+        return new ManoGuitarra(dedos, vidrio, lado);
+      };
+      // La copia va antes de vestirla: cada mano lleva su esqueleto y su cristal.
+      const otra = clonarConHuesos(escena);
+      this.manoQueToca = vestida(escena, 'izquierda');
+      this.manoTapping = vestida(otra, 'derecha');
       this.scene.add(this.mano);
       this.pua = this.crearPua(
         new MeshStandardMaterial({
@@ -614,7 +626,12 @@ export class Guitarra3D {
 
   private moverPua(t: number): void {
     const pua = this.pua;
-    if (!pua?.visible) return;
+    if (!pua || !this.manoPedida) return;
+    // En el tapping la derecha está en el mástil: la púa se va con ella.
+    const queda = 1 - (this.manoTapping?.presente ?? 0);
+    pua.visible = queda > 0.02;
+    (pua.material as MeshStandardMaterial).opacity = 0.4 * queda;
+    if (!pua.visible) return;
     // Entre las dos pastillas, donde se pulsa de verdad.
     const x = ESCALA - 0.1;
     const objetivo = cuerdaZ(this.puaCuerda, this.numCuerdas, x, this.anchos);
@@ -630,11 +647,13 @@ export class Guitarra3D {
 
   private moverMano(t: number): void {
     if (!this.mano?.visible || !this.manoQueToca || !this.planMano) return;
-    this.manoQueToca.actualizar(this.planMano, t, {
+    const marco = {
       cuerdas: this.numCuerdas,
       anchos: this.anchos,
-      corrimiento: (i, u) => this.corrimiento(this.notas[i]!, u),
-    });
+      corrimiento: (i: number, u: number) => this.corrimiento(this.notas[i]!, u),
+    };
+    this.manoQueToca.actualizar(this.planMano, t, marco);
+    if (this.planTapping) this.manoTapping?.actualizar(this.planTapping, t, marco);
   }
 
   resize(width: number, height: number): void {
@@ -1182,8 +1201,8 @@ export class Guitarra3D {
       return { x: 0, z: lado * desplazamientoBend(n.bend) * k };
     }
     if (n.hacia !== undefined && n.llega !== undefined) {
-      const ini = Math.min(n.end, n.llega) - Math.min(0.18, dur * 0.5);
-      const k = suave(Math.max(0, Math.min(1, (t - ini) / Math.max(0.05, n.llega - ini))));
+      const [ini, fin] = tramoSlide(n, n.llega);
+      const k = suave(Math.max(0, Math.min(1, (t - ini) / (fin - ini))));
       const a = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
       const b = posicionNota(n.cuerda, n.hacia, this.numCuerdas, this.anchos);
       return { x: (b.x - a.x) * k, z: (b.z - a.z) * k };
@@ -1208,12 +1227,15 @@ export class Guitarra3D {
     nombrar: boolean,
   ): boolean {
     const falta = n.start - t;
-    const ventana = falta < 1.1 && t < n.end + 0.25;
+    // Los ligados vienen de a varios seguidos (tapping): sus arcos salen cuando ya va a sonar.
+    const ligado = n.tecnica === 'hammer' || n.tecnica === 'pull';
+    const previo = ligado ? 0.35 : 1.1;
+    const ventana = falta < previo && t < n.end + (ligado ? 0.1 : 0.25);
     if (!n.tecnica || !ventana) {
       v.etiqueta.visible = v.cinta.visible = false;
       return false;
     }
-    const aparece = Math.min(1, (1.1 - falta) / 0.3);
+    const aparece = Math.min(1, (previo - falta) / (ligado ? 0.12 : 0.3));
     const apaga = t > n.end ? Math.max(0, 1 - (t - n.end) / 0.25) : 1;
     const alfa = Math.max(0, Math.min(aparece, apaga));
     const p = posicionNota(n.cuerda, n.traste, this.numCuerdas, this.anchos);
@@ -1356,7 +1378,7 @@ export class Guitarra3D {
       // mano y se queda cerca, para que se lean los números ("está muy lejos", 2026-12-22): la
       // zona donde se toca va hacia la mitad y encima queda lugar para ver caer las notas.
       const x = Math.min(0.515, f);
-      const cerca = this.camera.aspect < 1 ? 0.52 : 0.42;
+      const cerca = (this.camera.aspect < 1 ? 0.52 : 0.42) * (1 + 0.22 * aperturaEn(this.zonas, t));
       const alto = 0.058;
       this.camera.position.set(x + 0.505 * cerca, alto + 0.66 * cerca, -0.02 - 0.07 * cerca);
       mira.set(x, alto, -0.02 * cerca);

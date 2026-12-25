@@ -22,6 +22,17 @@ const n = (
   });
 
 describe('técnicas de guitarra (pedido 56)', () => {
+  it('después de un tapping se baja con pull-off, no con slide', () => {
+    const n = (start: number, fret: number, tecnica?: 'tap') => ({
+      ...createNoteEvent({ pitch: 59 + fret, start, end: start + 0.2, velocity: 80 }),
+      string: 2,
+      fret,
+      ...(tecnica ? { tecnica } : {}),
+    });
+    const r = conTecnicas([n(0, 12, 'tap'), n(0.2, 5)] as NoteEvent[]);
+    expect(r[1]!.tecnica).toBe('pull');
+  });
+
   it('bend: la afinación de la nota sube', () => {
     const [a] = conTecnicas([n(0, 1, 2, 7, { bend: 1.2 })]);
     expect(a!.tecnica).toBe('bend');

@@ -110,6 +110,9 @@ function manosPara(f: Forma): number[] {
   if (f.pisados.length === 0) return [-1]; // todo al aire: la mano no importa
   const lo = Math.max(...f.pisados) - ALCANCE;
   const hi = Math.min(...f.pisados);
+  // Más abierto de lo que cubre una mano (tapping, o un acorde de otro instrumento): el índice va
+  // en la nota más baja. Sin esto no quedaba ningún lugar y la pieza no abría.
+  if (lo > hi) return [hi];
   const out: number[] = [];
   for (let h = Math.max(1, lo); h <= Math.max(1, hi); h++) out.push(h);
   return out;

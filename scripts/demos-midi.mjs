@@ -9,7 +9,7 @@ const vlq = (n) => {
   return b;
 };
 
-/** `notas`: [altura, inicio (negras), duración (negras), fuerza]. */
+/** `notas`: [altura, inicio (negras), duración (negras), fuerza, texto de tablatura]. */
 function midi({ nombre, canal, programa, bpm, notas, compas = [4, 4] }) {
   const us = Math.round(60_000_000 / bpm);
   const ev = [0x00, 0xff, 0x03, nombre.length, ...Buffer.from(nombre, 'latin1')];
@@ -17,15 +17,18 @@ function midi({ nombre, canal, programa, bpm, notas, compas = [4, 4] }) {
   ev.push(0x00, 0xff, 0x58, 0x04, compas[0], Math.log2(compas[1]), compas[1] === 8 ? 36 : 24, 8);
   ev.push(0x00, 0xc0 | canal, programa);
   const todos = [];
-  for (const [p, t, d, v] of notas) {
+  for (const [p, t, d, v, tab] of notas) {
     const a = Math.round(t * PPQ);
-    todos.push([a, 1, p, v]);
+    todos.push([a, 1, p, v, tab]);
     todos.push([a + Math.max(1, Math.round(d * PPQ)), 0, p, 0]);
   }
   todos.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   let ultimo = 0;
-  for (const [t, on, p, v] of todos) {
-    ev.push(...vlq(t - ultimo), (on ? 0x90 : 0x80) | canal, p, v);
+  for (const [t, on, p, v, tab] of todos) {
+    ev.push(...vlq(t - ultimo));
+    // La cuerda, el traste y la técnica van en un texto justo antes de la nota (tablatura.ts).
+    if (tab) ev.push(0xff, 0x01, tab.length, ...Buffer.from(tab, 'latin1'), 0x00);
+    ev.push((on ? 0x90 : 0x80) | canal, p, v);
     ultimo = t;
   }
   ev.push(0x00, 0xff, 0x2f, 0x00);
@@ -345,7 +348,128 @@ const casa = (archivo, instrumento, canal, programa, notas) => ({
   notas,
 });
 
+// Guitarra: estudio propio con tapping (dos manos), en Mi menor. Cada compás es una armonía: la
+// derecha toca el traste alto y la izquierda suelta y martilla los dos de abajo.
+const AIRE = [64, 59, 55, 50, 45, 40];
+const tapping = [];
+const toca = (cuerda, traste, t, d, v, tecnica = '', extra = '') =>
+  tapping.push([
+    AIRE[cuerda - 1] + traste,
+    t,
+    d,
+    v,
+    ['tab', AIRE[cuerda - 1] + traste, cuerda, traste, tecnica, extra]
+      .filter((x) => x !== '')
+      .join(' '),
+  ]);
+{
+  /** Por cuerda (1, 2 y 3): bajo, medio y tapping. */
+  const armonias = {
+    Em: [
+      [7, 10, 14],
+      [8, 10, 12],
+      [7, 9, 12],
+    ],
+    C: [
+      [7, 8, 12],
+      [5, 8, 12],
+      [5, 9, 12],
+    ],
+    G: [
+      [7, 10, 15],
+      [8, 10, 15],
+      [7, 9, 12],
+    ],
+    D: [
+      [5, 8, 14],
+      [7, 10, 15],
+      [7, 11, 14],
+    ],
+  };
+  let c = 0;
+  const grupo = (forma, cuerda, t) => {
+    const [bajo, medio, alto] = forma[cuerda - 1];
+    toca(cuerda, alto, t, 0.25, 104, 'tap');
+    toca(cuerda, bajo, t + 0.25, 0.25, 84, 'pull');
+    toca(cuerda, medio, t + 0.5, 0.25, 88, 'hammer');
+    toca(cuerda, bajo, t + 0.75, 0.25, 80, 'pull');
+  };
+  // Tema: dos vueltas; la segunda cambia el orden de las cuerdas.
+  for (const orden of [
+    [1, 2, 3, 2],
+    [3, 2, 1, 2],
+  ])
+    for (const nombre of ['Em', 'C', 'G', 'D']) {
+      orden.forEach((cuerda, i) => grupo(armonias[nombre], cuerda, c + i));
+      c += 4;
+    }
+  // Puente cantado: bends, slides y ligados con púa.
+  toca(3, 9, c, 1.5, 104, 'bend', '2');
+  toca(2, 8, c + 1.5, 0.5, 92);
+  toca(2, 10, c + 2, 0.5, 84, 'hammer');
+  toca(2, 8, c + 2.5, 0.5, 80, 'pull');
+  toca(3, 9, c + 3, 1, 96);
+  toca(2, 5, c + 4, 0.75, 98);
+  toca(2, 12, c + 4.75, 1.25, 92, 'slide-arriba');
+  toca(1, 12, c + 6, 1, 100);
+  toca(1, 10, c + 7, 0.5, 86, 'pull');
+  toca(1, 7, c + 7.5, 0.5, 84);
+  toca(5, 10, c + 8, 0.5, 100);
+  toca(4, 9, c + 8.5, 0.5, 92);
+  toca(3, 7, c + 9, 0.5, 92);
+  toca(2, 8, c + 9.5, 0.5, 94);
+  toca(1, 7, c + 10, 0.75, 98);
+  toca(1, 15, c + 10.75, 1.25, 94, 'slide-arriba');
+  toca(1, 14, c + 12, 2, 106, 'bend', '1');
+  toca(6, 5, c + 14, 0.5, 100);
+  toca(6, 7, c + 14.5, 0.5, 90, 'hammer');
+  toca(5, 5, c + 15, 1, 98);
+  c += 16;
+  // Dos notas de tapping sobre un acorde que la izquierda deja puesto.
+  for (const [bajo, a, b] of [
+    [
+      [4, 9],
+      [12, 14],
+      [12, 15],
+    ],
+    [
+      [4, 10],
+      [12, 12],
+      [12, 15],
+    ],
+  ]) {
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = i % 2 ? b : a;
+      toca(bajo[0], bajo[1], c + i, 0.5, 90, i ? '' : '');
+      toca(1, y, c + i + 0.5, 0.45, 98, 'tap');
+      toca(3, x, c + i + 0.5, 0.45, 98, 'tap');
+    }
+    c += 4;
+  }
+  // Cierre: el tema una vez más y el acorde final con una nota de la derecha.
+  for (const nombre of ['Em', 'D']) {
+    [1, 2, 3, 2].forEach((cuerda, i) => grupo(armonias[nombre], cuerda, c + i));
+    c += 4;
+  }
+  [
+    [6, 0],
+    [5, 7],
+    [4, 9],
+    [3, 9],
+    [2, 8],
+  ].forEach(([s, f], i) => toca(s, f, c + i * 0.06, 4, 100));
+  toca(1, 14, c + 1, 3, 102, 'tap');
+}
+
 const piezas = [
+  {
+    archivo: 'guitarra-tapping',
+    nombre: 'Guitarra: tapping',
+    canal: 0,
+    programa: 27,
+    bpm: 116,
+    notas: tapping,
+  },
   casa('guitarra', 'Guitarra', 0, 25, casaGuitarra),
   casa('bajo', 'Bajo', 0, 33, casaBajo),
   casa('bateria', 'Bateria', 9, 0, casaBateria),

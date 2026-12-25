@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planearMano } from './dedos3d';
-import { flexion, lugarMano } from './mano3d';
+import { flexion, lugarMano, presenciaTapping } from './mano3d';
 
 describe('mano de la guitarra 3D', () => {
   it('doblar un dedo deja la yema a la distancia pedida', () => {
@@ -15,6 +15,36 @@ describe('mano de la guitarra 3D', () => {
       expect(f[0]).toBeGreaterThan(f[1]);
       expect(f[1]).toBeGreaterThan(f[2]);
     }
+  });
+
+  it('la mano ya está en las graves cuando el dedo llega a la 6.ª', () => {
+    const { posiciones } = planearMano([
+      { start: 0, end: 0.45, cuerda: 1, traste: 5 },
+      { start: 0.5, end: 1, cuerda: 6, traste: 5 },
+    ]);
+    expect(lugarMano(posiciones, 0.1)!.cuerda).toBe(1);
+    expect(lugarMano(posiciones, 0.48)!.cuerda).toBeCloseTo(6);
+  });
+
+  it('la derecha entra antes del tapping, se queda entre dos cercanos y se va', () => {
+    const { posiciones } = planearMano(
+      [2, 3, 8].map((start) => ({
+        start,
+        end: start + 0.2,
+        cuerda: 1,
+        traste: 12,
+        tecnica: 'tap',
+      })),
+      [],
+      'derecha',
+    );
+    const en = (t: number) => presenciaTapping(posiciones, t);
+    expect(en(0.5)).toBe(0);
+    expect(en(2)).toBe(1);
+    expect(en(2.6)).toBe(1);
+    expect(en(5.5)).toBe(0);
+    expect(en(8)).toBe(1);
+    expect(presenciaTapping([], 1)).toBe(0);
   });
 
   it('la mano no salta: del traste 16 al 1 viaja sin tirones', () => {

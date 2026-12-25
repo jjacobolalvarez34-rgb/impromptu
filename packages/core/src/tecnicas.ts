@@ -48,7 +48,10 @@ export function conTecnicas(notes: readonly NoteEvent[]): NoteEvent[] {
       if (salto === 0) continue;
       const desliz = a.desliz ?? 0;
       const sube = salto > 0;
-      if (Math.abs(desliz) >= BEND_MINIMO && desliz > 0 === sube) {
+      if (a.tecnica === 'tap' && !sube) {
+        // El tapping se suelta tirando de la cuerda: suena la que la otra mano ya tenía pisada.
+        b.tecnica = 'pull';
+      } else if (Math.abs(desliz) >= BEND_MINIMO && desliz > 0 === sube) {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
       } else if (salto >= 5) {
         // Un salto grande hacia arriba sin deslizarse: lo pisa la otra mano (tapping). Si suena más

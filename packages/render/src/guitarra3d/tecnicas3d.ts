@@ -7,6 +7,13 @@ export function suave(k: number): number {
   return k * k * (3 - 2 * k);
 }
 
+/** Cuándo se arrastra un slide: del final de una nota al comienzo de la siguiente (s). */
+export function tramoSlide(n: { start: number; end: number }, llega: number): [number, number] {
+  const dur = Math.max(0.05, n.end - n.start);
+  const ini = Math.min(n.end, llega) - Math.min(0.18, dur * 0.5);
+  return [ini, Math.max(ini + 0.05, llega)];
+}
+
 /** Cuánto se corre la cuerda en un bend (m): unos 3,5 mm por semitono, como con el dedo. */
 export function desplazamientoBend(semitonos: number | undefined): number {
   return Math.min(3, Math.max(0.5, semitonos ?? 1)) * 0.0035;

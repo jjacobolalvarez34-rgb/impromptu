@@ -1,3 +1,4 @@
+import { textoTablatura } from './tablatura';
 import { writeMidi } from 'midi-file';
 import type { MidiData, MidiEvent } from 'midi-file';
 import type {
@@ -57,6 +58,13 @@ function noteEvents(notes: readonly NoteEvent[], ticks: (t: number) => number, c
     const on = ticks(n.start);
     const off = Math.max(on + 1, ticks(n.end));
     const velocity = Math.min(127, Math.max(1, Math.round(n.velocity)));
+    const tab = textoTablatura(n);
+    if (tab)
+      out.push({
+        tick: on,
+        order: 2,
+        event: { deltaTime: 0, meta: true, type: 'text', text: tab },
+      });
     out.push({
       tick: on,
       order: 2,

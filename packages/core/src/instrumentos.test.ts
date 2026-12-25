@@ -51,6 +51,19 @@ describe('guitarra', () => {
   });
 });
 
+describe('acordes más abiertos que una mano', () => {
+  it('no tumban la pieza (tapping o un acorde de otro instrumento)', () => {
+    const n = (pitch: number, string?: number, fret?: number) => ({
+      ...createNoteEvent({ pitch, start: 0, end: 1, velocity: 80 }),
+      ...(string !== undefined ? { string, fret: fret! } : {}),
+    });
+    const fijas = asignarTrastes([n(67, 2, 8), n(76, 1, 12), n(69, 3, 14)]);
+    expect(fijas.map((x) => x.fret)).toEqual([8, 12, 14]);
+    // Mi grave con Fa sostenido y Do altísimo: solo cabe estirando de un lado al otro.
+    expect(asignarTrastes([n(41), n(86), n(85)])).toHaveLength(3);
+  });
+});
+
 describe('batería', () => {
   it('reconoce las piezas del mapa General MIDI', () => {
     expect(piezaDeNota(36)!.id).toBe('bombo');

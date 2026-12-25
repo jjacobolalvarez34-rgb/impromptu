@@ -25,4 +25,26 @@ describe('MIDI de guitarra, bajo y batería', () => {
       'piano',
     ]);
   });
+
+  it('ida y vuelta conserva cuerda, traste y técnica de la guitarra', () => {
+    const nota = (pitch: number, start: number, extra: object) =>
+      createNoteEvent({ pitch, start, end: start + 0.4, velocity: 90, origin: 'edit', ...extra });
+    const notes = [
+      nota(71, 0, { string: 2, fret: 12, tecnica: 'tap' }),
+      nota(64, 0.5, { string: 2, fret: 5, tecnica: 'pull' }),
+      nota(62, 1, { string: 3, fret: 7, tecnica: 'bend', bend: 2 }),
+      nota(60, 1.5, {}),
+    ];
+    const take = createTake({
+      title: 'Tapping',
+      tracks: [createTrack({ instrument: 'guitar', name: 'Guitarra', notes })],
+    });
+    const leidas = importMidi(exportMidi(take)).take.tracks[0]!.notes;
+    expect(leidas.map((n) => [n.string, n.fret, n.tecnica, n.bend])).toEqual([
+      [2, 12, 'tap', undefined],
+      [2, 5, 'pull', undefined],
+      [3, 7, 'bend', 2],
+      [undefined, undefined, undefined, undefined],
+    ]);
+  });
 });

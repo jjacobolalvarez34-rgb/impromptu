@@ -1,3 +1,5 @@
+import { leerTablatura } from './tablatura';
+import type { DatosTablatura } from './tablatura';
 import { parseMidi } from 'midi-file';
 import type { MidiData, MidiEvent } from 'midi-file';
 import {
@@ -129,7 +131,9 @@ function readTrack(
     unclosed: 0,
   };
   // Note-ons abiertos por canal y tecla, en orden de llegada (FIFO).
-  const open = new Map<number, { start: number; velocity: number }[]>();
+  const open = new Map<number, { start: number; velocity: number; tab?: DatosTablatura }[]>();
+  // Cuerda, traste y técnica que Impromptu escribió para la nota que viene.
+  const tablatura = new Map<number, DatosTablatura>();
   let tick = 0;
 
   const close = (channel: number, pitch: number, end: number) => {
@@ -145,6 +149,7 @@ function readTrack(
           velocity: on.velocity,
           channel,
           origin: 'midi-file',
+          ...on.tab,
         },
         newId,
       ),
@@ -158,6 +163,11 @@ function readTrack(
       case 'trackName':
         if (e.text.trim()) track.name = e.text.trim();
         break;
+      case 'text': {
+        const leida = leerTablatura(e.text);
+        if (leida) tablatura.set(leida.pitch, leida.datos);
+        break;
+      }
       case 'noteOn':
         track.channels.add(e.channel);
         if (e.velocity === 0) {
@@ -165,7 +175,10 @@ function readTrack(
         } else {
           const key = e.channel * 128 + e.noteNumber;
           const queue = open.get(key) ?? [];
-          queue.push({ start: t, velocity: Math.min(127, Math.max(1, e.velocity)) });
+          const tab = tablatura.get(e.noteNumber);
+          tablatura.delete(e.noteNumber);
+          const velocity = Math.min(127, Math.max(1, e.velocity));
+          queue.push({ start: t, velocity, ...(tab ? { tab } : {}) });
           open.set(key, queue);
         }
         break;

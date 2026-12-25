@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { centroTraste } from './geometria';
-import { focoEn, zonasCamara } from './zonas';
+import { aperturaEn, focoEn, zonasCamara } from './zonas';
 
 const nota = (start: number, traste: number) => ({
   start,
@@ -27,6 +27,23 @@ describe('cámara por zonas', () => {
     const z = zonasCamara([nota(0, 17), nota(0.15, 3)]);
     expect(focoEn(z, 0)).toBeCloseTo(centroTraste(17), 6);
     expect(focoEn(z, 0.45)).toBeCloseTo(centroTraste(3), 6);
+  });
+
+  it('en el tapping se queda quieta y se abre para que quepan las dos manos', () => {
+    const z = zonasCamara([
+      nota(0, 5),
+      { ...nota(2, 15), tap: true },
+      nota(2.2, 5),
+      { ...nota(2.4, 15), tap: true },
+      nota(5, 5),
+    ]);
+    expect(z).toHaveLength(3);
+    expect(aperturaEn(z, 0)).toBe(0);
+    expect(aperturaEn(z, 2.3)).toBe(1);
+    const quieta = focoEn(z, 2.3)!;
+    expect(quieta).toBeGreaterThan(centroTraste(5));
+    expect(quieta).toBeLessThan(centroTraste(15));
+    expect(aperturaEn(z, 6)).toBe(0);
   });
 
   it('nunca salta de golpe entre dos cuadros', () => {

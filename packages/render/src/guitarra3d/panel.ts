@@ -47,7 +47,7 @@ export function lugarPanel(aspecto: number, camara: 'baja' | 'frente' | 'arriba'
  * Segundos de tablatura que se ven después de la línea de "ahora" (y una cuarta parte antes). Si la
  * caja es angosta se ve menos tiempo, para que los números de un rasgueo rápido no se peguen.
  */
-const ADELANTE_MIN = 1.4;
+const ADELANTE_MIN = 0.9;
 const ADELANTE_MAX = 2.6;
 const TINTA = '#14100a';
 const CLARO = '#f4efe6';
@@ -122,6 +122,8 @@ export class PanelAcordes {
     compases: [],
   };
   verFlechas = true;
+  /** Lo más seguido que caen dos notas en la misma cuerda (s), sin contar rarezas. */
+  private apretado = Infinity;
 
   constructor() {
     this.lienzo = document.createElement('canvas');
@@ -134,6 +136,15 @@ export class PanelAcordes {
 
   setDatos(d: DatosPanel): void {
     this.datos = d;
+    const antes = new Map<number, number>();
+    const huecos: number[] = [];
+    for (const n of d.notas) {
+      const a = antes.get(n.cuerda);
+      if (a !== undefined) huecos.push(n.start - a);
+      antes.set(n.cuerda, n.start);
+    }
+    huecos.sort((a, b) => a - b);
+    this.apretado = huecos[Math.floor(huecos.length * 0.05)] ?? Infinity;
   }
 
   /** Cambia el tamaño en píxeles; dice si cambió (hay que volver a subir la textura). */
@@ -348,7 +359,11 @@ export class PanelAcordes {
     const y0 = c.y + paso / 2;
     const yDe = (s: number) => y0 + (s - 1) * paso;
     const letra = paso * 0.8;
-    const adelante = Math.max(ADELANTE_MIN, Math.min(ADELANTE_MAX, c.w / (letra * 8)));
+    const adelante = Math.max(
+      ADELANTE_MIN,
+      // Que dos números seguidos en la misma cuerda no se peguen (tapping, escalas rápidas).
+      Math.min(ADELANTE_MAX, c.w / (letra * 8), (0.8 * c.w * this.apretado) / (letra * 1.5)),
+    );
     const atras = adelante / 4;
     const px = c.w / (atras + adelante);
     const xAhora = c.x + atras * px;

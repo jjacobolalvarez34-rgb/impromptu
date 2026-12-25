@@ -67,6 +67,38 @@ describe('digitación de la mano izquierda', () => {
     expect(primera.fin).toBeCloseTo(sale);
   });
 
+  it('en un pull-off el dedo de abajo ya estaba pisado, y en un hammer-on no se levanta', () => {
+    const plan = planearMano([
+      { start: 0, end: 0.3, cuerda: 1, traste: 5 },
+      { start: 0.3, end: 0.6, cuerda: 1, traste: 7, tecnica: 'hammer' },
+      { start: 0.6, end: 0.9, cuerda: 1, traste: 5, tecnica: 'pull' },
+    ]);
+    const abajo = plan.dedos.flat().filter((p) => p.traste === 5);
+    const arriba = plan.dedos.flat().find((p) => p.traste === 7)!;
+    expect(arriba).toMatchObject({ golpea: true, tira: true });
+    // Sigue pisado de corrido desde la primera nota hasta la última.
+    for (const t of [0.1, 0.4, 0.55, 0.7])
+      expect(abajo.some((p) => p.ini <= t && t <= p.fin)).toBe(true);
+  });
+
+  it('el bend lo hacen tres dedos en la misma cuerda, con el anular en la nota', () => {
+    const plan = planearMano([{ start: 0, end: 1, cuerda: 2, traste: 8, tecnica: 'bend' }]);
+    expect(plan.dedos.map((d) => d[0]?.traste)).toEqual([6, 7, 8, undefined]);
+  });
+
+  it('el tapping es de la otra mano: la izquierda no lo pisa', () => {
+    const notas = [
+      { start: 0, end: 0.2, cuerda: 2, traste: 12, tecnica: 'tap' },
+      { start: 0.2, end: 0.4, cuerda: 2, traste: 5, tecnica: 'pull' },
+    ];
+    const izquierda = planearMano(notas).dedos.flat();
+    const derecha = planearMano(notas, [], 'derecha').dedos;
+    expect(izquierda.map((p) => p.traste)).toEqual([5]);
+    // Ya estaba pisada cuando suena el tapping, y lo toca el medio.
+    expect(izquierda[0]!.ini).toBe(0);
+    expect(derecha[1]!.map((p) => p.traste)).toEqual([12]);
+  });
+
   it('un dedo nunca pisa dos sitios a la vez y suelta antes de la siguiente', () => {
     const plan = planearMano(
       Array.from({ length: 40 }, (_, i) => ({
