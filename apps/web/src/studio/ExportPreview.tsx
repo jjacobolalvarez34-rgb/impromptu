@@ -2,7 +2,7 @@ import { Visualizer } from '@impromptu/render';
 import type { Aspect } from '@impromptu/export';
 import { useEffect, useRef } from 'react';
 import { useStudio } from './store';
-import { opcionesVideo3D, opcionesVideoBateria } from './video3d';
+import { BASE_MODELOS, opcionesVideo3D, opcionesVideoBateria } from './video3d';
 import styles from './ExportDialog.module.css';
 
 /** Ancho de la miniatura (px) y cuánto dura el tramo que se repite (s). */
@@ -13,10 +13,15 @@ const PROPORCION: Record<Aspect, number> = { '16:9': 16 / 9, '9:16': 9 / 16, '1:
 
 /**
  * Vista previa del video (pedido de Jacobo, 2026-11-18): el comienzo de la pieza cayendo, en
- * miniatura y con la forma del formato elegido, con los mismos ajustes que se exportan.
+ * miniatura y con la forma del formato elegido, con los mismos ajustes que se exportan. Mientras
+ * se exporta queda quieta: en 3D le quitaba al video la fuerza del equipo.
  */
-export function ExportPreview({ aspect }: { aspect: Aspect }) {
+export function ExportPreview({ aspect, quieta }: { aspect: Aspect; quieta: boolean }) {
   const caja = useRef<HTMLDivElement>(null);
+  const pausa = useRef(quieta);
+  useEffect(() => {
+    pausa.current = quieta;
+  }, [quieta]);
   const take = useStudio((s) => s.take);
   const settings = useStudio((s) => s.settings);
   const instrumento = useStudio((s) => s.instrumento);
@@ -40,42 +45,24 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
     const bateria = opcionesVideoBateria(settings, instrumento);
     // En 3D se ve desde la intro, que va antes de la primera nota.
     let desdeVideo = opciones3d || bateria ? 0 : desde;
+    const medidas = { width: ancho, height: alto, resolution: window.devicePixelRatio || 1 };
     const crear = opciones3d
-      ? import('@impromptu/render/guitarra3d').then(async ({ Guitarra3D }) => {
-          const g = await Guitarra3D.create({
-            width: ancho,
-            height: alto,
-            resolution: window.devicePixelRatio || 1,
-          });
-          g.setCamara(opciones3d.camara);
-          g.setIntro(opciones3d.intro);
-          g.setNeon(opciones3d.neon);
-          g.setRasgueos(opciones3d.rasgueos);
-          g.setPanel(opciones3d.panel);
-          g.setTake(take);
-          await g.setModelo(opciones3d.modelo, opciones3d.base);
-          await g.setMano(opciones3d.mano);
+      ? import('@impromptu/export').then(async ({ guitarra3dParaVideo }) => {
+          const g = await guitarra3dParaVideo(take, medidas, opciones3d);
           desdeVideo = -g.entrada;
           return g;
         })
       : bateria
         ? import('@impromptu/export').then(async ({ bateria3dParaVideo }) => {
-            const resolution = window.devicePixelRatio || 1;
-            const b = await bateria3dParaVideo(
-              take,
-              { width: ancho, height: alto, resolution },
-              bateria,
-            );
+            const b = await bateria3dParaVideo(take, medidas, bateria);
             desdeVideo = -b.entrada;
             return b;
           })
-        : Visualizer.create({
-            width: ancho,
-            height: alto,
-            resolution: window.devicePixelRatio || 1,
-          }).then((v) => {
+        : Visualizer.create(medidas).then(async (v) => {
             v.setTake(take);
             v.setSettings(settings);
+            // Sin internet la vista previa sigue, sin manos.
+            if (settings.show.manosPiano) await v.setManos(BASE_MODELOS).catch(() => undefined);
             return v;
           });
     void crear.then((v) => {
@@ -89,7 +76,7 @@ export function ExportPreview({ aspect }: { aspect: Aspect }) {
       el.replaceChildren(v.canvas);
       const ciclo = Math.min(CICLO, Math.max(4, take.duration - desdeVideo));
       const cuadro = () => {
-        v.render(desdeVideo + (((performance.now() - inicio) / 1000) % ciclo));
+        if (!pausa.current) v.render(desdeVideo + (((performance.now() - inicio) / 1000) % ciclo));
         raf = requestAnimationFrame(cuadro);
       };
       raf = requestAnimationFrame(cuadro);

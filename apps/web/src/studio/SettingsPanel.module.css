@@ -340,3 +340,124 @@
   outline: 2px solid var(--ambar);
   outline-offset: 2px;
 }
+
+/* Editor de la batería: piezas que se ponen y se quitan, y la pieza que se mueve. */
+.piezas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-2);
+}
+
+.pieza,
+.kitPropio {
+  min-height: 44px;
+  padding: 0 var(--e-2);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: none;
+  color: var(--gris-tecla);
+  font: 400 13px/1.3 var(--fuente-texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kitPropio {
+  width: 100%;
+  padding-right: 44px;
+  background: var(--panel-alto);
+  color: var(--chasis);
+}
+
+.pieza:hover,
+.kitPropio:hover {
+  border-color: var(--gris-tecla);
+}
+
+.pieza[aria-pressed='true'] {
+  background: var(--panel-alto);
+  color: var(--chasis);
+  box-shadow: inset 3px 0 0 var(--ambar);
+}
+
+.kitPropio[aria-pressed='true'] {
+  border-color: var(--ambar);
+}
+
+.pieza:focus-visible,
+.kitPropio:focus-visible,
+.mover select:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}
+
+.mover {
+  display: grid;
+  gap: var(--e-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--e-3);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+
+.mover legend {
+  padding: 0 var(--e-1);
+  color: var(--chasis);
+  font-size: 14px;
+}
+
+.mover label {
+  color: var(--chasis);
+  font-size: 14px;
+}
+
+.mover select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin-top: calc(-1 * var(--e-2));
+  padding: 0 var(--e-2);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--panel-alto);
+  color: var(--chasis);
+  font: inherit;
+}
+
+.armar {
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+
+.armar > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--e-3);
+  color: var(--chasis);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.armar > summary:focus-visible {
+  outline: 2px solid var(--ambar);
+  outline-offset: 2px;
+}
+
+.armarCuerpo {
+  display: grid;
+  gap: var(--e-4);
+  padding: var(--e-2) var(--e-3) var(--e-3);
+}
+
+.armarCuerpo .mover {
+  padding: var(--e-3) 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.parteGuitarra {
+  display: grid;
+  gap: var(--e-2);
+}

@@ -1,5 +1,6 @@
 package com.mamutherd.impromptu.pantallas
 
+import com.mamutherd.impromptu.datos.Actualizador
 import com.mamutherd.impromptu.ui.Chip
 import com.mamutherd.impromptu.instrumentos.Instrumento
 import android.net.Uri
@@ -520,21 +521,32 @@ fun nombreDe(context: android.content.Context, uri: Uri): String? =
 /** Aviso de versión nueva (actualizador): solo aparece si GitHub tiene un APK más nuevo. */
 @Composable
 private fun AvisoActualizacion() {
-    val v = com.mamutherd.impromptu.datos.Actualizador.nueva ?: return
+    val v = Actualizador.nueva ?: return
     val context = LocalContext.current
+    val estado = Actualizador.estado
     Panel(Modifier.fillMaxWidth()) {
         Etiqueta("Versión nueva")
         Text("Impromptu ${v.version} ya está disponible.", style = Tipos.Texto, modifier = Modifier.padding(top = 6.dp))
         Text(
-            "Baja el APK (${v.megas} MB) y ábrelo para instalarlo encima: tus piezas se quedan.",
+            when (estado) {
+                is Actualizador.Estado.Bajando -> "Bajando… ${(estado.avance * 100).toInt()} % de ${v.megas} MB. Puedes seguir usando la app."
+                is Actualizador.Estado.Listo -> "Ya se bajó. Si Android pide permiso para instalar, dáselo, vuelve aquí y toca Instalar."
+                is Actualizador.Estado.Fallo -> "No se pudo actualizar. ${estado.mensaje}"
+                Actualizador.Estado.Quieto -> "Se baja aquí mismo (${v.megas} MB) y se instala encima: tus piezas se quedan."
+            },
             style = Tipos.Secundario,
             modifier = Modifier.padding(top = 4.dp),
         )
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tecla("Descargar", {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.apk)))
-            }, Modifier.weight(1f), principal = true)
-            Tecla("Más tarde", { com.mamutherd.impromptu.datos.Actualizador.descartar() }, Modifier.weight(1f))
+        if (estado !is Actualizador.Estado.Bajando) {
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val texto = when (estado) {
+                    is Actualizador.Estado.Listo -> "Instalar"
+                    is Actualizador.Estado.Fallo -> "Reintentar"
+                    else -> "Actualizar ahora"
+                }
+                Tecla(texto, { Actualizador.actualizar(context, Impromptu.alcance) }, Modifier.weight(1f), principal = true)
+                Tecla("Más tarde", { Actualizador.descartar() }, Modifier.weight(1f))
+            }
         }
     }
 }

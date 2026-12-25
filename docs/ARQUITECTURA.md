@@ -120,7 +120,7 @@ interface VisualProject {
   effects: { sparks: number; keyGlow: number; fallSpeed: number; octaveGuides: boolean;
              noteGlow: number; noteStyle: 'flat' | 'glow';     // ADR-010
              beatGuides: boolean };                            // ADR-011
-  show: { fingers: boolean; noteNames: boolean; pedals: PedalKind[]; bigPedal?: boolean }; // bigPedal: ADR-017
+  show: { fingers: boolean; noteNames: boolean; pedals: PedalKind[]; bigPedal?: boolean }; // bigPedal: ADR-017; kitBateria, guitarra3d y afinaciones: ADR-021; manosPiano: ADR-022
   colors: { right: string; left: string; unassigned: string };
   background?: { kind: 'color' | 'image' | 'video' | 'blur'; value: string };
 }

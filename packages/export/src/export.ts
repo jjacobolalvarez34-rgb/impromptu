@@ -1,5 +1,11 @@
 import { Piano, Sintes, takeVoices } from '@impromptu/audio';
-import type { KeyboardCalibration, Take } from '@impromptu/core';
+import type {
+  Afinacion,
+  ConfigBateria,
+  ConfigGuitarra,
+  KeyboardCalibration,
+  Take,
+} from '@impromptu/core';
 import { Visualizer } from '@impromptu/render';
 import type { VisualSettings } from '@impromptu/render';
 import type { CamaraBateria, LacaBateria } from '@impromptu/render/bateria3d';
@@ -51,6 +57,8 @@ export interface ExportOptions {
   bateria3d?: OpcionesVideoBateria | null;
   /** false: el video sale sin el sonido de la app (el audio propio va aparte). */
   sonido?: boolean;
+  /** Carpeta de los modelos 3D, para las manos del piano (`show.manosPiano`). */
+  baseModelos?: string;
   onProgress?: (progress: ExportProgress) => void;
   signal?: AbortSignal;
 }
@@ -68,11 +76,16 @@ export interface OpcionesVideo3D {
   rasgueos: boolean;
   /** Acorde y tablatura al lado (abajo en vertical). */
   panel: boolean;
+  colores: ConfigGuitarra;
+  afinacion?: Afinacion;
+  afinacionBajo?: Afinacion;
 }
 
 export interface OpcionesVideoBateria {
   camara: CamaraBateria;
   laca: LacaBateria;
+  /** Kit, piezas, tamaños y colores; vacío, la de rock. */
+  kit: ConfigBateria;
   intro: boolean;
   /** Las baquetas y la letra (R, L) de cada golpe. */
   baquetas: boolean;
@@ -100,24 +113,32 @@ export async function bateria3dParaVideo(
   const b = await Bateria3D.create(tam);
   b.setCamara(o.camara);
   b.setLaca(o.laca);
+  b.setKit(o.kit);
   b.setIntro(o.intro);
   b.setBaquetas(o.baquetas);
   b.setTake(take);
   return b;
 }
 
-async function guitarra3dParaVideo(take: Take, width: number, height: number, o: OpcionesVideo3D) {
+/** La guitarra 3D lista para dibujar; la usan el video y su vista previa, para que salgan iguales. */
+export async function guitarra3dParaVideo(
+  take: Take,
+  medidas: { width: number; height: number; resolution: number },
+  o: OpcionesVideo3D,
+) {
   const { Guitarra3D } = await import('@impromptu/render/guitarra3d');
-  const g = await Guitarra3D.create({ width, height, resolution: 1 });
-
+  const g = await Guitarra3D.create(medidas);
   g.setCamara(o.camara);
   g.setIntro(o.intro);
   g.setNeon(o.neon);
   g.setRasgueos(o.rasgueos);
   g.setPanel(o.panel);
+  // La pieza va antes que el modelo: si es de bajo, trae el suyo.
+  g.setAfinacion(o.afinacion, o.afinacionBajo);
+  g.setTake(take);
   await g.setModelo(o.modelo, o.base);
   await g.setMano(o.mano);
-  g.setTake(take);
+  g.setColores(o.colores);
   return g;
 }
 
@@ -203,7 +224,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
     target: new BufferTarget(),
   });
   const en3d: Dibujante3D | null = opts.guitarra3d
-    ? await guitarra3dParaVideo(take, width, height, opts.guitarra3d)
+    ? await guitarra3dParaVideo(take, { width, height, resolution: 1 }, opts.guitarra3d)
     : opts.bateria3d
       ? await bateria3dParaVideo(take, { width, height, resolution: 1 }, opts.bateria3d)
       : null;
@@ -220,6 +241,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
   try {
     viz?.setTake(take);
     viz?.setSettings(opts.settings);
+    if (opts.settings.show.manosPiano && opts.baseModelos) await viz?.setManos(opts.baseModelos);
     const video = new CanvasSource(dibujante.canvas, {
       codec: format.video,
       bitrate: QUALITY_HIGH,

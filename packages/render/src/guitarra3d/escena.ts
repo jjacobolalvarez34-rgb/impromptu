@@ -1,16 +1,15 @@
 import {
-  AFINACIONES,
+  afinacionDe,
   acordesDeGuitarra,
   asignarTrastes,
   beatGrid,
   conTecnicas,
 } from '@impromptu/core';
-import type { NoteEvent, Take, Tecnica } from '@impromptu/core';
+import type { Afinacion, ConfigGuitarra, NoteEvent, Take, Tecnica } from '@impromptu/core';
 import type { Object3D } from 'three';
 import {
   ACESFilmicToneMapping,
   AmbientLight,
-  AnimationMixer,
   Box3,
   BoxGeometry,
   BufferAttribute,
@@ -55,7 +54,13 @@ import type { Rasgueo3D } from './rasgueos3d';
 import { PanelAcordes, lugarPanel } from './panel';
 import { planearMano } from './dedos3d';
 import type { PlanMano } from './dedos3d';
-import { ManoGuitarra, materialMano, vestirMano } from './mano3d';
+import { CRISTAL, cargarMano, materialMano, vestirMano } from '../mano/modelo';
+import { ManoGuitarra } from './mano3d';
+import { ManoPulsa, planearPulsos } from './pulsa3d';
+import type { Pulso } from './pulsa3d';
+import type { MaterialMano } from '../mano/modelo';
+import { Pintura } from './pintura';
+import type { PiezasPintadas } from './pintura';
 import { presencia } from './presencia';
 import { aperturaEn, focoEn, zonasCamara } from './zonas';
 import type { ZonaCamara } from './zonas';
@@ -85,7 +90,7 @@ import {
   trasteX,
 } from './geometria';
 import type { Anchos } from './geometria';
-import { MODELOS_GUITARRA } from './modelos';
+import { MODELOS_GUITARRA, MODELO_BAJO, medidaDe } from './modelos';
 import type { ModeloGuitarra } from './modelos';
 
 /**
@@ -125,8 +130,6 @@ const ALTURA_CAIDA = 0.32;
 const MAX_NOTAS = 96;
 /** Reflejo del estudio por omisión (cada modelo puede pedir otro). */
 const ENTORNO = 0.9;
-/** Momento de la animación "Open/Close" de la mano con los dedos en garra (para pisar). */
-const POSE_GARRA = 1.2;
 /** Segundos que dura la intro de cámara. */
 const INTRO = 3.2;
 /** Segundos entre que la cámara llega y suena la primera nota: se ve la guitarra quieta y caer. */
@@ -186,6 +189,8 @@ export class Guitarra3D {
   private readonly piezas = new Group();
   /** El modelo real elegido, ya alineado a las medidas de la escena. */
   private modelo: Object3D | null = null;
+  /** Lo que se eligió en Ajustes (null: la sencilla); una pieza de bajo trae su propio modelo. */
+  private elegido: ModeloGuitarra['id'] | null = null;
   private modeloId: ModeloGuitarra['id'] | null = null;
   private readonly modelos = new Map<string, ModeloListo>();
   /**
@@ -199,6 +204,14 @@ export class Guitarra3D {
   private cuerdas: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   /** Banda de vibración de cada cuerda (del traste pisado al puente). */
   private vibraciones: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  private colores: ConfigGuitarra = {};
+  private pintura: Pintura | null = null;
+  private readonly vidrios: MaterialMano[] = [];
+  private toma: Take | null = null;
+  private afinaciones: Record<'guitar' | 'bass', Afinacion | undefined> = {
+    guitar: undefined,
+    bass: undefined,
+  };
   private numCuerdas = 6;
   private notas: NotaCuerda[] = [];
   /** Rasgueos de la guitarra y sus flechas junto al mástil. */
@@ -223,6 +236,9 @@ export class Guitarra3D {
   /** La derecha, que entra sobre el mástil en el tapping, y sus dedos. */
   private manoTapping: ManoGuitarra | null = null;
   private planTapping: PlanMano | null = null;
+  /** La derecha del bajo, que pulsa con índice y medio. */
+  private manoPulsa: ManoPulsa | null = null;
+  private pulsos: Pulso[] = [];
   /** Púa translúcida: va a la cuerda que se pulsa y la cruza en cada golpe (con la mano). */
   private pua: Mesh | null = null;
   private puaZ = 0;
@@ -308,13 +324,22 @@ export class Guitarra3D {
   }
 
   /** Las notas con cuerda y traste de la toma (guitarra o bajo). */
+  /** Afinación de la guitarra o del bajo: recalcula cuerdas y trastes de la pieza. */
+  setAfinacion(guitarra?: Afinacion, bajo?: Afinacion): void {
+    if (this.afinaciones.guitar === guitarra && this.afinaciones.bass === bajo) return;
+    this.afinaciones = { guitar: guitarra, bass: bajo };
+    if (this.toma) this.setTake(this.toma);
+  }
+
   setTake(take: Take | null): void {
+    this.toma = take;
     const bajo = take?.tracks.some((t) => t.instrument === 'bass') ?? false;
     const cuerdas = bajo ? 4 : 6;
     if (cuerdas !== this.numCuerdas) {
       this.numCuerdas = cuerdas;
       this.construirProvisional();
       ponerNeon(this.piezas, this.guitarra, this.neon);
+      if (this.base) void this.setModelo(this.elegido, this.base);
     }
     // Las piezas de demostración, las grabadas con el teclado y las del audio traen solo la altura:
     // la cuerda y el traste se calculan como en la vista 2D (las puestas a mano se respetan). Sin
@@ -323,10 +348,9 @@ export class Guitarra3D {
     const propias = (take?.tracks ?? []).filter((t) => t.instrument === instrumento);
     const fuente =
       propias.length > 0 ? propias : (take?.tracks ?? []).filter((t) => t.instrument !== 'drums');
+    const afinacion = afinacionDe(instrumento, this.afinaciones[instrumento]);
     const originales = fuente.flatMap((t) => t.notes as NoteEvent[]);
-    const conTraste = conTecnicas(
-      asignarTrastes(originales, bajo ? AFINACIONES.bajo : AFINACIONES.estandar),
-    );
+    const conTraste = conTecnicas(asignarTrastes(originales, afinacion));
     const pulsos = take ? beatGrid(take.tempoMap, take.timeSignature, take.duration + 2) : [];
     const golpes = bajo ? [] : rasgueos(conTraste, pulsos);
     const golpeDe = new Map(golpes.flatMap((g, i) => g.ids.map((id) => [id, i] as const)));
@@ -373,12 +397,14 @@ export class Guitarra3D {
       })),
     );
     this.antes = Math.max(0, INTRO + RESPIRO - (lista[0]?.start ?? INTRO + RESPIRO));
-    const acordes = bajo ? [] : acordesDeGuitarra(conTraste, AFINACIONES.estandar, pulsos);
-    this.planMano = planearMano(lista, acordes);
-    this.planTapping = planearMano(lista, [], 'derecha');
+    const acordes = bajo ? [] : acordesDeGuitarra(conTraste, afinacion, pulsos);
+    const medida = medidaDe(cuerdas);
+    this.planMano = planearMano(lista, acordes, 'izquierda', medida);
+    this.planTapping = planearMano(lista, [], 'derecha', medida);
+    this.pulsos = bajo ? planearPulsos(lista) : [];
     this.panel.setDatos({
       cuerdas,
-      afinacion: bajo ? AFINACIONES.bajo : AFINACIONES.estandar,
+      afinacion,
       notas: lista,
       acordes,
       golpes: this.golpes,
@@ -390,11 +416,13 @@ export class Guitarra3D {
    * Cambia la guitarra por un modelo real (P25) o vuelve a la provisional (null). `base` es la
    * dirección donde se sirven los modelos (`…/modelos3d/`).
    */
-  async setModelo(id: ModeloGuitarra['id'] | null, base: string): Promise<void> {
+  async setModelo(elegido: ModeloGuitarra['id'] | null, base: string): Promise<void> {
+    this.elegido = elegido;
+    const id = this.numCuerdas === 4 ? MODELO_BAJO.id : elegido;
     this.modeloId = id;
     this.base = base;
     if (this.manoPedida && !this.mano) void this.setMano(true);
-    const info = MODELOS_GUITARRA.find((m) => m.id === id);
+    const info = [...MODELOS_GUITARRA, MODELO_BAJO].find((m) => m.id === id);
     let cargado: ModeloListo | null = null;
     if (info) {
       cargado = this.modelos.get(info.id) ?? null;
@@ -402,8 +430,8 @@ export class Guitarra3D {
         const gltf = await new GLTFLoader().loadAsync(
           `${base}${info.id}/${info.archivo ?? 'guitarra.gltf'}`,
         );
-        const { obj, anchos } = this.alinearModelo(gltf.scene, info);
-        cargado = { obj, anchos, recorridos: leerRecorridos(obj) };
+        const { obj, anchos, pintura } = this.alinearModelo(gltf.scene, info);
+        cargado = { obj, anchos, pintura, recorridos: leerRecorridos(obj) };
         if (info.marcas !== undefined) ponerMarcas(obj, anchos, info.marcas);
         if (info.sinCejuela) ponerCejuela(obj, anchos, cargado.recorridos);
         if (info.poste) {
@@ -424,6 +452,8 @@ export class Guitarra3D {
     if (this.modeloId !== id) return;
     if (this.modelo) this.guitarra.remove(this.modelo);
     this.modelo = nuevo;
+    this.pintura = cargado?.pintura ?? null;
+    this.pintura?.aplicar(this.colores);
     if (nuevo) this.guitarra.add(nuevo);
     this.piezas.visible = !nuevo;
     this.scene.environmentIntensity = info?.entorno ?? ENTORNO;
@@ -433,7 +463,12 @@ export class Guitarra3D {
   }
 
   /** Lleva el modelo a las medidas de la escena (mástil en +x, cara en +y, cejuela en 0). */
-  private alinearModelo(escena: Object3D, info: ModeloGuitarra): { obj: Object3D; anchos: Anchos } {
+  private alinearModelo(
+    escena: Object3D,
+    info: ModeloGuitarra,
+  ): { obj: Object3D; anchos: Anchos; pintura: Pintura } {
+    const deTextura = new Pintura(info.pintura ?? null);
+    let pintura = deTextura;
     for (const nombre of info.ocultar ?? []) {
       const pieza = escena.getObjectByName(nombre);
       if (pieza) pieza.visible = false;
@@ -458,6 +493,7 @@ export class Guitarra3D {
               '#include <metalnessmap_fragment>\n' +
                 'roughnessFactor = max(roughnessFactor, mix(0.24, 0.58, metalnessFactor));',
             );
+            deTextura.sumar(sh);
           };
       }
     });
@@ -472,8 +508,15 @@ export class Guitarra3D {
     if (a0 && g0 && a12 && g12) {
       const w0 = a0.distanceTo(g0);
       const w12 = a12.distanceTo(g12);
-      if (info.pintar) pintarPorForma(escena, info.pintar.cuerpo);
-      return { obj: escena, anchos: [w0, w0 + ((w12 - w0) * trasteX(TRASTES)) / trasteX(12)] };
+      if (info.pintar) {
+        const pintar = info.porNombre ? pintarPorNombre : pintarPorForma;
+        pintura = new Pintura(null, pintar(escena, info.pintar.cuerpo));
+      }
+      return {
+        obj: escena,
+        pintura,
+        anchos: [w0, w0 + ((w12 - w0) * trasteX(TRASTES)) / trasteX(12)],
+      };
     }
     // Un modelo nuevo, sin preparar: alineación automática (aproximada; ver scripts/guitarras3d).
     const puntos: number[] = [];
@@ -524,8 +567,18 @@ export class Guitarra3D {
     envoltura.matrixAutoUpdate = false;
     envoltura.matrix.copy(matriz);
     envoltura.add(escena);
-    if (info.pintar) pintarPorForma(envoltura, info.pintar.cuerpo);
-    return { obj: envoltura, anchos: a.anchos };
+    if (info.pintar) pintura = new Pintura(null, pintarPorForma(envoltura, info.pintar.cuerpo));
+    return { obj: envoltura, anchos: a.anchos, pintura };
+  }
+
+  /** Colores a gusto: cuerpo, golpeador, mástil, diapasón, herrajes y el cristal de la mano. */
+  setColores(c: ConfigGuitarra): void {
+    this.colores = c;
+    this.pintura?.aplicar(c);
+    for (const v of this.vidrios) {
+      v.cristal.color.set(c.mano ?? CRISTAL);
+      v.cristal.emissive.set(c.mano ?? CRISTAL);
+    }
   }
 
   setCamara(c: CamaraGuitarra): void {
@@ -567,30 +620,25 @@ export class Guitarra3D {
     this.manoPedida = on;
     if (on && !this.mano && this.base && !this.cargandoMano) {
       this.cargandoMano = true;
-      const gltf = await new GLTFLoader()
-        .loadAsync(`${this.base}mano/scene.gltf`)
-        .finally(() => (this.cargandoMano = false));
-      const escena = gltf.scene;
-      const clip = gltf.animations[0];
-      if (clip) {
-        const mixer = new AnimationMixer(escena);
-        mixer.clipAction(clip).play();
-        mixer.setTime(POSE_GARRA);
-      }
+      const escena = await cargarMano(this.base).finally(() => (this.cargandoMano = false));
       this.mano = new Group();
-      const vestida = (raiz: Object3D, lado: 'izquierda' | 'derecha') => {
-        const vidrio = materialMano(0xbfefff);
+      const vestida = (raiz: Object3D): [Group, MaterialMano] => {
+        const vidrio = materialMano(CRISTAL);
+        this.vidrios.push(vidrio);
         vestirMano(raiz, vidrio);
         const dedos = new Group();
         dedos.add(raiz);
         this.mano!.add(dedos);
-        return new ManoGuitarra(dedos, vidrio, lado);
+        return [dedos, vidrio];
       };
       // La copia va antes de vestirla: cada mano lleva su esqueleto y su cristal.
       const otra = clonarConHuesos(escena);
-      this.manoQueToca = vestida(escena, 'izquierda');
-      this.manoTapping = vestida(otra, 'derecha');
+      const tercera = clonarConHuesos(escena);
+      this.manoQueToca = new ManoGuitarra(...vestida(escena), 'izquierda');
+      this.manoTapping = new ManoGuitarra(...vestida(otra), 'derecha');
+      this.manoPulsa = new ManoPulsa(...vestida(tercera));
       this.scene.add(this.mano);
+      this.setColores(this.colores);
       this.pua = this.crearPua(
         new MeshStandardMaterial({
           color: 0x9fe8ff,
@@ -628,7 +676,8 @@ export class Guitarra3D {
     const pua = this.pua;
     if (!pua || !this.manoPedida) return;
     // En el tapping la derecha está en el mástil: la púa se va con ella.
-    const queda = 1 - (this.manoTapping?.presente ?? 0);
+    // El bajo se toca con los dedos.
+    const queda = this.pulsos.length > 0 ? 0 : 1 - (this.manoTapping?.presente ?? 0);
     pua.visible = queda > 0.02;
     (pua.material as MeshStandardMaterial).opacity = 0.4 * queda;
     if (!pua.visible) return;
@@ -647,13 +696,17 @@ export class Guitarra3D {
 
   private moverMano(t: number): void {
     if (!this.mano?.visible || !this.manoQueToca || !this.planMano) return;
+    const medida = medidaDe(this.numCuerdas);
+    this.mano.scale.setScalar(medida);
     const marco = {
       cuerdas: this.numCuerdas,
       anchos: this.anchos,
+      medida,
       corrimiento: (i: number, u: number) => this.corrimiento(this.notas[i]!, u),
     };
     this.manoQueToca.actualizar(this.planMano, t, marco);
     if (this.planTapping) this.manoTapping?.actualizar(this.planTapping, t, marco);
+    this.manoPulsa?.actualizar(this.pulsos, t, marco, 1 - (this.manoTapping?.presente ?? 0));
   }
 
   resize(width: number, height: number): void {
@@ -1445,7 +1498,7 @@ export class Guitarra3D {
  * el cuerpo (laca del color pedido); lo largo y arriba, el diapasón (madera oscura); lo largo de
  * abajo y el clavijero, el mástil (madera clara); lo chico, herrajes (cromo) y pastillas (negro).
  */
-function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
+function pintarPorForma(raiz: Object3D, colorCuerpo: number): PiezasPintadas {
   raiz.updateMatrixWorld(true);
   const laca = new MeshPhysicalMaterial({
     color: colorCuerpo,
@@ -1486,10 +1539,47 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): void {
     else if (tam.z > 0.03 && tam.x < 0.035 && tam.y < 0.03) m.material = negro;
     else m.material = cromo;
   });
+  return { laca, mastil: arce, diapason, metal: cromo, plastico: negro };
+}
+
+/** Viste un modelo propio: cada malla trae escrito qué es (`scripts/guitarras3d/bajo.py`). */
+function pintarPorNombre(raiz: Object3D, colorCuerpo: number): PiezasPintadas {
+  const laca = new MeshPhysicalMaterial({
+    color: colorCuerpo,
+    roughness: 0.28,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+  });
+  const metal = new MeshStandardMaterial({ color: 0xcfcfd2, metalness: 1, roughness: 0.26 });
+  const golpeador = new MeshPhysicalMaterial({
+    color: 0x17171a,
+    roughness: 0.34,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.2,
+  });
+  const piezas = {
+    laca,
+    golpeador,
+    metal,
+    mastil: crearMadera(0xd9a566, 0xa87038),
+    diapason: crearMadera(0x4a2d1c, 0x22130b, 0),
+    niquel: new MeshStandardMaterial({ color: 0xa8a49c, metalness: 1, roughness: 0.36 }),
+    negro: new MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.5 }),
+    hueso: new MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.4 }),
+  };
+  raiz.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    const nombre = (m.material as MeshStandardMaterial).name as keyof typeof piezas;
+    m.material = piezas[nombre] ?? metal;
+    m.userData.sinNeon = nombre !== 'laca';
+  });
+  return { laca, mastil: piezas.mastil, diapason: piezas.diapason, metal, plastico: golpeador };
 }
 
 /** Una guitarra ya cargada y acomodada. */
 interface ModeloListo {
+  pintura: Pintura;
   obj: Object3D;
   anchos: Anchos;
   recorridos: Recorridos;

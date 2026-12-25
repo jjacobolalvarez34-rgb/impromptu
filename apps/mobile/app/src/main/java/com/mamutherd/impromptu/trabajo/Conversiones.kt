@@ -249,7 +249,7 @@ class Conversiones(
             Volumen.normalizar(audio)
             val bp = basicPitch ?: BasicPitch(Modelos.sesion(context, "basic-pitch.onnx")).also { basicPitch = it }
             val crudas = bp.transcribir(audio, Umbrales.CUERDAS) { t.avance.actualizar(it.toDouble(), System.currentTimeMillis()) }
-            com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(Guitarra.asignar(crudas, Guitarra.afinacion(t.instrumento, afinacionGuitarra)))
+            com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(Guitarra.asignar(crudas, Guitarra.afinacion(t.instrumento, afinacionDe(t.instrumento))))
         }
         if (!job.isActive) throw CancellationException()
         t.etapa = Etapa.Armando
@@ -262,6 +262,11 @@ class Conversiones(
 
     /** Afinación de la guitarra y sensibilidad de la batería (Ajustes). */
     var afinacionGuitarra = "estandar"
+    var afinacionBajo = "bajo"
+
+    /** La afinación elegida en Ajustes para la guitarra o el bajo. */
+    fun afinacionDe(i: com.mamutherd.impromptu.instrumentos.Instrumento) =
+        if (i == com.mamutherd.impromptu.instrumentos.Instrumento.Bajo) afinacionBajo else afinacionGuitarra
     /** Separar el instrumento de la canción antes de convertir (pedido 35, Ajustes). */
     var separar = true
     var sensibilidadBateria = 1.0

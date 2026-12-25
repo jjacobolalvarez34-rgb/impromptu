@@ -461,6 +461,163 @@ const toca = (cuerda, traste, t, d, v, tecnica = '', extra = '') =>
   toca(1, 14, c + 1, 3, 102, 'tap');
 }
 
+// Tres estudios propios para baterías grandes. Cada renglón es una pieza y cada letra, un paso:
+// x fuerte, o normal, · fantasma (.), - nada.
+const KIT = {
+  b: 36,
+  B: 35,
+  c: 38,
+  a: 37,
+  h: 42,
+  H: 46,
+  p: 44,
+  r: 51,
+  R: 53,
+  q: 59,
+  k: 49,
+  K: 57,
+  s: 55,
+  w: 52,
+  1: 50,
+  2: 48,
+  3: 47,
+  4: 45,
+  5: 43,
+  6: 41,
+  n: 56,
+};
+const FUERZA = { x: 112, o: 88, '.': 42 };
+/** Un compás: `{ pieza: 'x---o---' }`; `paso` en negras. */
+function compasBateria(notas, inicio, paso, renglones, sube = 0) {
+  for (const [pieza, dibujo] of Object.entries(renglones))
+    [...dibujo.replaceAll(' ', '')].forEach((g, i) => {
+      if (FUERZA[g])
+        notas.push([
+          KIT[pieza],
+          inicio + i * paso,
+          0.12,
+          Math.min(127, FUERZA[g] + sube + ((i * 7) % 5)),
+        ]);
+    });
+}
+
+// Jazz: swing en tresillos (12 pasos por compás), hi-hat con el pie en 2 y 4, y comentarios.
+const T3 = 1 / 3;
+const swing = { r: 'o--o-oo--o-o', p: '---o-----o--', b: '.-----.-----' };
+const comentarios = [
+  { c: '-----.------' },
+  { c: '--.-----o---' },
+  { c: '-----o-----.', b: '.-----.--o--' },
+  { c: '--.--.---o--' },
+  { a: '---------o--' },
+  { c: '-----.--.--o', b: '.----o.-----' },
+  { c: 'o-----------', b: '--o---.-----', 1: '--------o---' },
+];
+const rellenosJazz = [
+  { c: 'o.oo.oo.o---', 1: '---------oo-', 5: '-----------o', p: '---o-----o--' },
+  { 1: 'o-oo--------', 5: '----o-oo----', c: '--------o.oo', p: '---o-----o--', b: 'o-----o-----' },
+  { c: 'ooo---ooo---', 5: '---ooo---ooo', k: 'x-----------', b: 'x-----------', p: '---o-----o--' },
+];
+const jazz = [];
+for (let c = 0; c < 32; c++) {
+  const t0 = c * 4;
+  if (c % 8 === 7) compasBateria(jazz, t0, T3, rellenosJazz[Math.floor(c / 8) % 3]);
+  else {
+    // La segunda mitad de cada vuelta va en el otro ride.
+    const base = c % 16 >= 8 ? { ...swing, r: undefined, q: swing.r } : swing;
+    const limpio = Object.fromEntries(Object.entries(base).filter(([, v]) => v));
+    compasBateria(jazz, t0, T3, { ...limpio, ...comentarios[(c * 3) % 7] }, c % 4 === 3 ? 4 : 0);
+    if (c % 8 === 0 && c > 0) compasBateria(jazz, t0, T3, { k: 'o-----------' });
+  }
+}
+compasBateria(jazz, 128, T3, { q: 'x', k: 'x', b: 'x' });
+
+// Metal: doble bombo en semicorcheas, china, blast y rellenos por todos los toms.
+const metal = [];
+const partesMetal = [
+  { b: 'xoxoxoxoxoxoxoxo', c: '----x-------x---', h: 'x-o-x-o-x-o-x-o-' },
+  { b: 'x--xoo-xx--xoo-x', c: '----x-------x---', w: 'x---x---x---x---' },
+  { b: 'x-x-x-x-x-x-x-x-', c: '-x-x-x-x-x-x-x-x', r: 'x-x-x-x-x-x-x-x-' },
+  { b: 'xoxoxoxoxoxoxoxo', c: '--------x-------', R: 'x---x---x---x---' },
+];
+const rellenosMetal = [
+  {
+    1: 'xxxx------------',
+    2: '----xxxx--------',
+    3: '--------xxxx----',
+    5: '------------xx--',
+    6: '--------------xx',
+  },
+  {
+    c: 'xx----xx----xx--',
+    1: '--xx------------',
+    5: '----xx----xx----',
+    6: '--------xx----xx',
+    b: 'x-x-x-x-x-x-x-x-',
+  },
+];
+for (let c = 0; c < 32; c++) {
+  const t0 = c * 4;
+  const parte = Math.floor(c / 4) % 4;
+  if (c % 4 === 3) {
+    compasBateria(metal, t0, 0.25, rellenosMetal[Math.floor(c / 4) % 2]);
+    if (c % 8 === 7) compasBateria(metal, t0, 0.25, { s: '------------x---' });
+  } else {
+    const base = { ...partesMetal[parte] };
+    // El primer golpe de cada parte, con los dos crash.
+    if (c % 4 === 0) {
+      compasBateria(metal, t0, 0.25, { [c % 8 === 0 ? 'k' : 'K']: 'x---------------' });
+      for (const mano of ['h', 'w', 'r', 'R'])
+        if (base[mano]) base[mano] = `-${base[mano].slice(1)}`;
+    }
+    compasBateria(metal, t0, 0.25, base);
+  }
+}
+compasBateria(metal, 128, 0.25, { k: 'x', K: 'x', b: 'x' });
+
+// Fusión en 7/8 (14 semicorcheas: 4+4+6): cencerro, campana del ride, splash, china y seis toms.
+const fusion = [];
+const partesFusion = [
+  { h: 'x.o.x.o.x.o.o.', c: '----x--.--x--.', b: 'x--o---x----o-' },
+  { h: 'x.o.x.o.x.---.', H: '------------o-', c: '-.--x--.-.x---', b: 'x--o--x----o--' },
+  { R: 'x---x---x--x--', q: '--o---o-------', c: '-.-.x.-.-.x.-.', b: 'x-o----o----o-' },
+  { n: 'x-o-x-o-x-o-o-', c: '----x-.---x--.', b: 'x--o---x-----o', p: '--o---o---o---' },
+];
+const rellenosFusion = [
+  {
+    1: 'xo----------x-',
+    2: '--xo----------',
+    3: '----xo--------',
+    4: '------xo------',
+    5: '--------xo----',
+    6: '----------xo--',
+    b: '-------------o',
+  },
+  {
+    c: 'x.-x.-x.-x.---',
+    1: '--o-----------',
+    3: '-----o--------',
+    5: '--------o--o--',
+    s: '------------x-',
+    b: '------------x-',
+  },
+  { w: 'x-------x-----', c: '-xo--xo--xo-xx', 6: '---o---o---o--', b: '----x---x---x-' },
+];
+for (let c = 0; c < 28; c++) {
+  const t0 = c * 3.5;
+  if (c % 4 === 3) compasBateria(fusion, t0, 0.25, rellenosFusion[Math.floor(c / 4) % 3]);
+  else {
+    const base = { ...partesFusion[Math.floor(c / 4) % 4] };
+    if (c % 4 === 0) {
+      compasBateria(fusion, t0, 0.25, { [c % 8 === 0 ? 'k' : 'K']: 'x-------------' });
+      for (const mano of ['h', 'R', 'n']) if (base[mano]) base[mano] = `-${base[mano].slice(1)}`;
+    }
+    if (c % 4 === 2) compasBateria(fusion, t0, 0.25, { s: '--------o-----' });
+    compasBateria(fusion, t0, 0.25, base);
+  }
+}
+compasBateria(fusion, 98, 0.25, { w: 'x', K: 'x', b: 'x' });
+
 const piezas = [
   {
     archivo: 'guitarra-tapping',
@@ -507,6 +664,31 @@ const piezas = [
     notas: rock,
   },
   { archivo: 'bateria-funk', nombre: 'Bateria: funk', canal: 9, programa: 0, bpm: 96, notas: funk },
+  {
+    archivo: 'bateria-jazz',
+    nombre: 'Bateria: jazz',
+    canal: 9,
+    programa: 0,
+    bpm: 168,
+    notas: jazz,
+  },
+  {
+    archivo: 'bateria-metal',
+    nombre: 'Bateria: metal',
+    canal: 9,
+    programa: 0,
+    bpm: 172,
+    notas: metal,
+  },
+  {
+    archivo: 'bateria-fusion',
+    nombre: 'Bateria: fusion',
+    canal: 9,
+    programa: 0,
+    bpm: 112,
+    notas: fusion,
+    compas: [7, 8],
+  },
 ];
 mkdirSync('fixtures/demos', { recursive: true });
 for (const p of piezas) {

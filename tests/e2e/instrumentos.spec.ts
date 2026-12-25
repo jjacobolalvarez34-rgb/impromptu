@@ -159,3 +159,67 @@ test('opacidad del video de las manos (pedido 65)', async ({ page }, info) => {
   await ajustes.getByRole('radio', { name: 'Cámara en recuadro' }).click();
   await expect(ajustes.getByRole('slider', { name: 'Opacidad del video' })).toBeVisible();
 });
+
+test('la batería en 3D se arma a gusto y se guarda', async ({ page }, info) => {
+  test.skip(info.project.name !== 'escritorio', 'el editor es el mismo en todos los tamaños');
+  await page.route(/bateria3d/, (r) => r.abort());
+  await page.goto('/estudio?instrumento=bateria');
+  await page
+    .getByRole('radiogroup', { name: 'Vista de la batería' })
+    .getByRole('radio', { name: 'En 3D' })
+    .click();
+  await page.getByText('Piezas, lugares y tamaños').click();
+  const piezas = page.getByRole('group', { name: 'Piezas de la batería' });
+  const china = piezas.getByRole('button', { name: 'China' });
+  await expect(china).toHaveAttribute('aria-pressed', 'false');
+
+  // El kit de metal trae china y dos bombos; el de rock, no.
+  await page.getByRole('radiogroup', { name: 'Kit' }).getByRole('radio', { name: 'Metal' }).click();
+  await expect(china).toHaveAttribute('aria-pressed', 'true');
+  const bombos = page.getByRole('radiogroup', { name: 'Bombos' });
+  await expect(bombos.getByRole('radio', { name: 'Dos bombos' })).toBeChecked();
+
+  await china.click();
+  await expect(china).toHaveAttribute('aria-pressed', 'false');
+  await page.getByLabel('Pieza', { exact: true }).selectOption({ label: 'Ride' });
+  await page.getByLabel('Tamaño', { exact: true }).fill('120');
+  await page.getByLabel('Altura', { exact: true }).fill('-10');
+  await page.getByLabel('Guardar esta batería como').fill('La mía');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+
+  // De vuelta al de fábrica y otra vez a la guardada: trae la china quitada y el ride grande.
+  await page.getByRole('button', { name: 'Dejar el kit como venía' }).click();
+  await expect(china).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'La mía', exact: true }).click();
+  await expect(china).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByLabel('Tamaño', { exact: true })).toHaveValue('120');
+});
+
+test('la afinación cambia las cuerdas y la guitarra 3D se pinta a gusto', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'escritorio', 'los ajustes son los mismos en todos los tamaños');
+  await page.route(/guitarra3d/, (r) => r.abort());
+  await page.goto('/estudio?instrumento=guitarra');
+  await expect(page.getByText(/De la más grave a la más aguda: E A D G B E\./)).toBeVisible();
+  await page
+    .getByRole('radiogroup', { name: 'Afinación' })
+    .getByRole('radio', { name: 'Drop D' })
+    .click();
+  await expect(page.getByText(/De la más grave a la más aguda: D A D G B E\./)).toBeVisible();
+
+  await page.getByRole('switch', { name: 'Guitarra en 3D' }).click();
+  await page.getByText('Pintar la guitarra').click();
+  const cuerpo = page.getByRole('radiogroup', { name: 'Cuerpo' });
+  await cuerpo.getByRole('radio', { name: 'Verde' }).click();
+  await page.getByLabel('Guardar esta guitarra como').fill('La verde');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await page.getByRole('button', { name: 'Dejarla como venía' }).click();
+  await expect(cuerpo.getByRole('radio', { name: 'Original' })).toBeChecked();
+  // Lo guardado (y la afinación) sigue ahí al recargar.
+  await page.reload();
+  await expect(page.getByText(/D A D G B E\./)).toBeVisible();
+  await page.getByText('Pintar la guitarra').click();
+  await page.getByRole('button', { name: 'La verde', exact: true }).click();
+  await expect(cuerpo.getByRole('radio', { name: 'Verde' })).toBeChecked();
+});

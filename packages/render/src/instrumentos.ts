@@ -1,11 +1,11 @@
 import {
-  AFINACIONES,
   HIHAT_ABIERTO,
   PIEZAS_BATERIA,
+  afinacionDe,
   asignarTrastes,
   piezaDeNota,
 } from '@impromptu/core';
-import type { Instrument, NoteEvent, Take, Track } from '@impromptu/core';
+import type { Afinacion, Instrument, NoteEvent, Take, Track } from '@impromptu/core';
 import type { KeyRect, KeyboardLayout } from './keyboard-layout';
 import { baquetas } from './baquetas';
 import type { Baqueta } from './baquetas';
@@ -85,8 +85,12 @@ function teclas(n: number, ancho: (i: number) => [number, number]): KeyboardLayo
 }
 
 /** Carriles de guitarra o bajo: se completan cuerda y traste si faltan. */
-export function carrilesCuerdas(tracks: readonly Track[], instrument: 'guitar' | 'bass'): Carriles {
-  const afinacion = instrument === 'bass' ? AFINACIONES.bajo : AFINACIONES.estandar;
+export function carrilesCuerdas(
+  tracks: readonly Track[],
+  instrument: 'guitar' | 'bass',
+  elegida?: Afinacion,
+): Carriles {
+  const afinacion = afinacionDe(instrument, elegida);
   const cuerdas = afinacion.length;
   const originales = tracks.filter((t) => t.instrument === instrument).flatMap((t) => t.notes);
   const conTraste = asignarTrastes(originales, afinacion);
@@ -154,8 +158,14 @@ export function carrilesBateria(tracks: readonly Track[]): Carriles {
   return { instrument: 'drums', layout, notas, meta, trastes: n, cuerdas: 0 };
 }
 
-export function carriles(tracks: readonly Track[], instrument: Instrument): Carriles | null {
-  if (instrument === 'guitar' || instrument === 'bass') return carrilesCuerdas(tracks, instrument);
+export function carriles(
+  tracks: readonly Track[],
+  instrument: Instrument,
+  /** Las afinaciones elegidas en los ajustes. */
+  show: { afinacion?: Afinacion; afinacionBajo?: Afinacion } = {},
+): Carriles | null {
+  if (instrument === 'guitar') return carrilesCuerdas(tracks, instrument, show.afinacion);
+  if (instrument === 'bass') return carrilesCuerdas(tracks, instrument, show.afinacionBajo);
   if (instrument === 'drums') return carrilesBateria(tracks);
   return null;
 }

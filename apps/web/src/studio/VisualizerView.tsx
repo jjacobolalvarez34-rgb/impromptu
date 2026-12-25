@@ -8,9 +8,11 @@ import { useCamera } from './camera';
 import { syncVideo, useVideo } from './video';
 import { transport, useStudio } from './store';
 import type { Aspect } from './store';
-import { bateriaEn3D } from './video3d';
+import { BASE_MODELOS, bateriaEn3D } from './video3d';
 import styles from './VisualizerView.module.css';
 
+/** Segundo cualquiera sin notas ni intro: el instrumento 3D cuando no hay pieza. */
+const QUIETO = 60;
 const RATIO: Record<Aspect, number> = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1 };
 
 interface Props {
@@ -73,6 +75,11 @@ export function VisualizerView({
   }, []);
 
   useEffect(() => viz?.setTake(take), [viz, take]);
+  // Las manos del pianista (Three.js) se bajan solo si se encienden; si no se pueden bajar, sin manos.
+  const manosPiano = settings.show.manosPiano === true;
+  useEffect(() => {
+    void viz?.setManos(manosPiano ? BASE_MODELOS : null).catch(() => undefined);
+  }, [viz, manosPiano]);
 
   // Pedido 63: guitarra y bajo en 3D. Three.js se carga solo cuando se pide (pesa bastante).
   const host3dRef = useRef<HTMLDivElement>(null);
@@ -89,7 +96,6 @@ export function VisualizerView({
       if (!alive) return g.destroy();
       creada = g;
       g.canvas.className = styles.canvas ?? '';
-      g.canvas.setAttribute('aria-label', 'Guitarra en 3D');
       g.canvas.setAttribute('role', 'img');
       host3dRef.current?.appendChild(g.canvas);
       setG3d(g);
@@ -112,6 +118,14 @@ export function VisualizerView({
       transport.entrada = 0;
     };
   }, [g3d, take, settings.show.intro3d]);
+  const { afinacion, afinacionBajo } = settings.show;
+  const colores3d = instrumento === 'bass' ? settings.show.bajo3d : settings.show.guitarra3d;
+  useEffect(() => g3d?.setColores(colores3d ?? {}), [g3d, colores3d]);
+  useEffect(() => {
+    const nombre = instrumento === 'bass' ? 'Bajo en 3D' : 'Guitarra en 3D';
+    g3d?.canvas.setAttribute('aria-label', nombre);
+  }, [g3d, instrumento]);
+  useEffect(() => g3d?.setAfinacion(afinacion, afinacionBajo), [g3d, afinacion, afinacionBajo]);
   useEffect(() => g3d?.setNeon(settings.show.neon3d !== false), [g3d, settings.show.neon3d]);
   useEffect(() => g3d?.setRasgueos(settings.show.strums !== false), [g3d, settings.show.strums]);
   useEffect(() => g3d?.setPanel(settings.show.panel3d !== false), [g3d, settings.show.panel3d]);
@@ -120,7 +134,7 @@ export function VisualizerView({
   }, [g3d, settings.show.mano3d]);
   useEffect(() => {
     const m = settings.show.modelo3d ?? 'renend';
-    void g3d?.setModelo(m === 'provisional' ? null : m, `${import.meta.env.BASE_URL}modelos3d/`);
+    void g3d?.setModelo(m === 'provisional' ? null : m, BASE_MODELOS);
   }, [g3d, settings.show.modelo3d]);
 
   // La batería en 3D, con el mismo escenario y la misma forma de uso.
@@ -162,9 +176,13 @@ export function VisualizerView({
     b3d?.setLaca(lacaBateria ?? 'roja');
     b3d?.setBaquetas(sticking !== false);
   }, [b3d, camaraBateria, lacaBateria, sticking]);
+  const kitBateria = settings.show.kitBateria;
+  useEffect(() => b3d?.setKit(kitBateria ?? {}), [b3d, kitBateria]);
 
   /** La vista 3D que se dibuja ahora (guitarra, bajo o batería), si hay. */
   const vista3d = g3d ?? b3d;
+  // Lo que se toca en vivo sale en la vista plana: la 3D muestra piezas.
+  const enVivo = useStudio((s) => s.view === 'live');
 
   const selection = useStudio((s) => s.selection);
   useEffect(() => viz?.setSelection(new Set(selection)), [viz, selection]);
@@ -278,7 +296,11 @@ export function VisualizerView({
       const st = useStudio.getState();
       // Sin toma abierta y con guitarra, bajo o batería elegida: se ve su mástil o sus parches.
       const vacioOtro = !st.take && st.instrumento !== 'piano';
-      if ((st.view === 'live' && !transport.playing) || vacioOtro) {
+      const en3d = st.view === 'live' ? null : vista3dRef.current;
+      if (vacioOtro && en3d) {
+        // El instrumento quieto, ya pasada la intro: se ve lo que se está armando.
+        en3d.render(QUIETO);
+      } else if ((st.view === 'live' && !transport.playing) || vacioOtro) {
         viz.setLive(live.notes, live.pedals, live.range(), useStudio.getState().instrumento);
         showingLive = true;
         const cam = useCamera.getState();
@@ -298,7 +320,7 @@ export function VisualizerView({
         } else {
           viz.setVideoFrame(null);
         }
-        if (vista3dRef.current) vista3dRef.current.render(t);
+        if (en3d) en3d.render(t);
         else viz.render(t);
       }
       onFrameRef.current?.(transport.now());
@@ -322,9 +344,15 @@ export function VisualizerView({
       <div
         ref={hostRef}
         className={styles.host}
-        style={vista3d ? { display: 'none' } : undefined}
+        style={vista3d && !enVivo ? { display: 'none' } : undefined}
       />
-      {(usar3d || usarBateria) && <div ref={host3dRef} className={styles.host} />}
+      {(usar3d || usarBateria) && (
+        <div
+          ref={host3dRef}
+          className={styles.host}
+          style={enVivo ? { display: 'none' } : undefined}
+        />
+      )}
       <div ref={cajaRef} className={styles.zona} aria-hidden="true" />
       {failed && (
         <p className={styles.error}>

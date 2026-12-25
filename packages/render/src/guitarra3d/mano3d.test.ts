@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { planearMano } from './dedos3d';
-import { flexion, lugarMano, presenciaTapping } from './mano3d';
+import { NUDILLOS, planearMano } from './dedos3d';
+import { centroTraste } from './geometria';
+import { flexion } from '../mano/modelo';
+import { lugarMano, presenciaTapping } from './mano3d';
 
 describe('mano de la guitarra 3D', () => {
   it('doblar un dedo deja la yema a la distancia pedida', () => {
@@ -45,6 +47,50 @@ describe('mano de la guitarra 3D', () => {
     expect(en(5.5)).toBe(0);
     expect(en(8)).toBe(1);
     expect(presenciaTapping([], 1)).toBe(0);
+  });
+
+  it('un acorde rasgueado, con su bajo un instante antes, es una sola postura', () => {
+    // Sol: el bajo entra 20 ms antes y las agudas hasta 60 ms después.
+    const { posiciones, dedos } = planearMano([
+      { start: 1, end: 2, cuerda: 6, traste: 3 },
+      { start: 1.02, end: 2, cuerda: 5, traste: 2 },
+      { start: 1.06, end: 2, cuerda: 1, traste: 3 },
+    ]);
+    expect(posiciones).toHaveLength(1);
+    expect(dedos.flat()).toHaveLength(3);
+  });
+
+  it('la mano se centra en los dedos que pisan: ninguno se abre de más', () => {
+    // La menor abierto: índice en el 1 y dos dedos en el 2.
+    const { posiciones, dedos } = planearMano([
+      { start: 0, end: 1, cuerda: 2, traste: 1 },
+      { start: 0, end: 1, cuerda: 3, traste: 2 },
+      { start: 0, end: 1, cuerda: 4, traste: 2 },
+    ]);
+    const { x } = posiciones[0]!;
+    dedos.forEach((lista, i) => {
+      for (const p of lista) {
+        const lado = centroTraste(p.traste) + (p.dx ?? 0) - x - NUDILLOS[i]!;
+        // 32 mm de lado con 70 mm de dedo son unos 25°.
+        expect(Math.abs(lado)).toBeLessThan(0.032);
+      }
+    });
+    // Los dos del mismo traste se escalonan para no encimarse.
+    const juntos = dedos.flat().filter((p) => p.traste === 2);
+    expect(Math.abs(juntos[0]!.dx! - juntos[1]!.dx!)).toBeGreaterThan(0.008);
+  });
+
+  it('dentro de una posición la mano se queda: solo van y vienen los dedos', () => {
+    const { posiciones } = planearMano(
+      Array.from({ length: 16 }, (_, i) => ({
+        start: i * 0.13,
+        end: i * 0.13 + 0.13,
+        cuerda: 3,
+        traste: i % 2 ? 9 : 6,
+      })),
+    );
+    const medio = posiciones.slice(4, 12).map((p) => p.x);
+    expect(Math.max(...medio) - Math.min(...medio)).toBeLessThan(0.012);
   });
 
   it('la mano no salta: del traste 16 al 1 viaja sin tirones', () => {

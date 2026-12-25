@@ -1,5 +1,6 @@
 export {
   bateria3dParaVideo,
+  guitarra3dParaVideo,
   exportVideo,
   chooseFormat,
   renderPianoAudio,

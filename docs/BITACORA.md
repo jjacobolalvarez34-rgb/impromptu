@@ -14,6 +14,54 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-25 · Bajo en 3D de verdad: modelo propio y dos manos (sin verificar por Jacobo)
+- Pedido: "¿el bajo está igual de pulidito que la guitarra?" (pendiente 0l).
+- Hecho (web y PC):
+  - **Modelo propio**, hecho por código en Blender (`scripts/guitarras3d/bajo.py`): cuatro clavijas de trébol, pastilla partida y otra de puente, puente de cuatro silletas, 22 trastes y marcas. Pesa 1,4 MB y sale solo con las piezas de bajo.
+  - **Escala de verdad:** un bajo mide 86,4 cm de cejuela a puente. La mano se calcula en metros reales y se achica con él, así que los trastes se ven más anchos que los dedos. En los primeros cinco usa índice, medio y meñique.
+  - **Mano derecha:** el pulgar descansa y el índice y el medio se turnan. Al pasar a la cuerda grave de al lado repite dedo. Los ligados no se pulsan.
+  - Se pinta como la guitarra, con sus colores aparte ("Pintar el bajo").
+- **Error encontrado y corregido, también en la guitarra y en el celular:** una nota pisada seguida de la cuerda al aire se marcaba como slide, y la mano se iba arrastrada hasta la cejuela.
+- Pruebas: lint, tipos y unitarias en verde (cuatro nuevas de las manos y una del slide); en el navegador, prueba nueva del bajo en 3D. Capturas miradas: cuerpo entero, puente, la derecha en las cuatro cuerdas y la izquierda cuadro a cuadro.
+- No se hizo: tocar con púa, slap, ni bajos de cinco cuerdas.
+
+### 2026-12-25 · Celular: se actualiza solo, como la app de PC, y todas las afinaciones (sin verificar por Jacobo)
+- Pedido: "revisa la versión de celular, haz que se actualice automáticamente igual al de PC y así, y compila".
+- Hecho:
+  - **Actualizador:** al abrir, si GitHub tiene un APK más nuevo, el inicio ofrece "Actualizar ahora". La app lo baja con su porcentaje, comprueba que sea el publicado (SHA-256) y abre el instalador. Antes solo mandaba al navegador. En Ajustes hay "Buscar actualizaciones".
+  - **Afinaciones:** las mismas ocho de guitarra y cuatro de bajo de la web, cada instrumento con la suya. Al cambiar de afinación, el traste guardado se corrige. Un MIDI importado ya usa la afinación elegida.
+  - El cencerro (nota 56) no se dibujaba en la batería: ahora cae en el carril del ride.
+- Lo que Android no permite: instalar sin preguntar. La primera vez pide permiso para instalar apps desde Impromptu y siempre pide confirmar.
+- Pruebas: la app compila y las pruebas de Kotlin pasan, con cuatro nuevas (suma y avance de la descarga, afinaciones y cambio de afinación).
+- No se hizo: probar una actualización real en un celular. Hace falta publicar en GitHub una versión mayor que la instalada, y que la instalada ya traiga este actualizador.
+
+### 2026-12-25 · La mano estaba volteada: corregida, y ahora también hay manos en el piano (sin verificar por Jacobo)
+- Pedido: "que las muñecas, falanges y así estén bien, que todo se vea natural… incluso toma fotos frame a frame", y "alcanzar un nivel así de pulidito para las manos del piano".
+- **La causa de que se viera forzada:** el modelo se medía con el puño cerrado y la palma salía del lado contrario. Desde que existe la mano, el dorso iba hacia el mástil y la piel quedaba torcida en la base de cada dedo. Corregido en `mano/modelo.ts`, con una prueba que lo vigila.
+- Hecho en la guitarra, medido cuadro a cuadro en cinco piezas (antes → después):
+  - Un acorde con su bajo es una sola postura: giro de muñeca de 964 a 97 °/s en "La casa del sol naciente".
+  - La mano se centra en los dedos que pisan: cuadros con un dedo abierto más de 24°, de 4029 a 662.
+  - Dos dedos en el mismo traste se escalonan: cuadros con yemas encimadas, de 1071 a 3.
+  - Tapping: la mano no se mece con cada nota y los nudillos de la derecha ya no se doblan tanto hacia atrás.
+- **Manos del piano** (nuevo, Ajustes → Teclado → "Manos que tocan", apagado de fábrica): dos manos de cristal tocan con la digitación de la pieza; si no la tiene, se calcula. Se abren en las octavas, se meten en las negras, viajan antes de los saltos y la muñeca respira. Salen también en la vista previa y en el video. Con ellas el teclado sube solo para que quepan.
+- La digitación sugerida ahora pone 1 y 5 en las octavas sobre blancas (a veces ponía 1 y 4).
+- Exportar en 3D: la vista previa seguía dibujando mientras se hacía el video y le quitaba fuerza. Ahora se queda quieta. Además, la vista previa de la guitarra no recibía la afinación ni los colores: corregido.
+- Pruebas: lint, tipos y unitarias en verde; en el navegador pasan las manos del piano, la guitarra y la batería en 3D y su video. Capturas miradas: escala, acordes con negras, bajo saltado y tapping.
+- No se hizo: las manos no van en vivo (no se sabe qué nota viene) ni sobre el video de la cámara. En extensiones de más de una octava la mano hace trampa tocando la orilla de la tecla. No se probó con una pieza larga de verdad ni se midió en un equipo sin tarjeta gráfica.
+
+### 2026-12-25 · Batería grande y editable, afinación de verdad, guitarra a colores y mano natural (sin verificar por Jacobo)
+- Pedido: mano natural y por técnica, tapping con la otra mano, "una batería con más platillos, con doble bombo, como las de jazz", que batería y guitarra se puedan editar, y "la afinación creo que no está sirviendo".
+- Hecho (web y PC):
+  - **Mano de la guitarra 3D:** la mano se mueve entera y los dedos esperan donde está ella; bend con varios dedos, slide arrastrado, hammer que cae y pull que tira; la derecha entra al mástil para el tapping. Pieza propia nueva: "guitarra tapping".
+  - **Batería 3D:** cuatro kits (Rock, Jazz, Metal, Fusión), uno o dos bombos o doble pedal que alterna los pies, y piezas nuevas: tres toms más, segundo crash, splash, china, segundo ride y cencerro. La campana del ride (nota 53) se golpea en la campana. Cada pieza se quita, se pone, se mueve, se inclina y se agranda; color propio, platillos bronce, negros o plateados, nombre en el bombo y "Mis baterías". La cámara se aleja hasta que cabe el kit.
+  - Piezas propias nuevas para probarla: jazz, metal y fusión en 7/8.
+  - **Afinación:** solo la usaba la partitura. Ahora cambia también la vista 3D, la plana, el panel y el video, y vale para el bajo. Ocho afinaciones de guitarra y cuatro de bajo; las cuerdas llevan su letra en la tablatura. La pieza suena igual: cambia el traste.
+  - **Guitarra a colores:** cuerpo, golpeador, mástil, diapasón, herrajes y mano, con "Mis guitarras".
+  - En vivo con la vista 3D elegida la pantalla quedaba negra: ahora se ve la vista plana. Sin pieza abierta se ve el instrumento 3D quieto.
+- Error propio: el push `cf7e4e5` llevaba dos pruebas de `core` con un error de tipos, así que el CI de ese push debió fallar (no se miró). Corregido aquí.
+- Pruebas: lint, tipos y 335 unitarias en verde; `instrumentos` 9 de 9 en el navegador. Capturas miradas: los cuatro kits en las tres cámaras, las tres piezas nuevas, cuatro afinaciones y las tres guitarras en tres combinaciones de color.
+- No se hizo: el celular no tiene vistas 3D ni estas afinaciones. No se midieron los fps de la batería grande.
+
 ### 2026-12-23 · Piano: luz de verdad, polvo en hilos y editor de efectos (sin verificar por Jacobo)
 - Pedido: "revisa los efectos de las teclas de piano, yo pienso en SeeMusic, los efectos y el editor de efectos que tiene".
 - Hecho (web y PC; el celular todavía no lo tiene):

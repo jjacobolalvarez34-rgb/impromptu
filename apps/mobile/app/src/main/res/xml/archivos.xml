@@ -2,4 +2,6 @@
 <!-- Archivos que la app comparte (MIDI, videos y MusicXML exportados). -->
 <paths>
     <cache-path name="exportados" path="exportados/" />
+    <!-- APK bajado por el actualizador. -->
+    <cache-path name="actualizacion" path="actualizacion/" />
 </paths>

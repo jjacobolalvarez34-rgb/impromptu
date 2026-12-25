@@ -158,7 +158,7 @@ fun importarMidi(context: Context, uri: Uri): String? = try {
         ?.substringBeforeLast('.')
     // Guitarra o bajo (por su programa MIDI): cada nota con cuerda y traste. Batería: canal 10.
     val instr = com.mamutherd.impromptu.instrumentos.Instrumento.deClave(leido.instrumento)
-    val notas = if (instr.cuerdas) com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(com.mamutherd.impromptu.instrumentos.Guitarra.asignar(leido.notas, com.mamutherd.impromptu.instrumentos.Guitarra.afinacion(instr))) else leido.notas
+    val notas = if (instr.cuerdas) com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(com.mamutherd.impromptu.instrumentos.Guitarra.asignar(leido.notas, com.mamutherd.impromptu.instrumentos.Guitarra.afinacion(instr, Impromptu.conversiones.afinacionDe(instr)))) else leido.notas
     val pieza = Impromptu.piezas.nueva(nombreArchivo ?: leido.nombre ?: "MIDI", Origen.Midi, notas, leido.pedales, leido.instrumento)
     Impromptu.piezas.guardar(pieza)
     pieza.id

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createNoteEvent } from './factory';
-import { AFINACIONES, asignarTrastes, posiciones } from './guitar';
+import {
+  AFINACIONES,
+  AFINACIONES_DE,
+  afinacionDe,
+  asignarTrastes,
+  nombresCuerdas,
+  posiciones,
+} from './guitar';
 import { PIEZAS_BATERIA, piezaDeNota } from './drums';
 
 let id = 0;
@@ -54,7 +61,7 @@ describe('guitarra', () => {
 describe('acordes más abiertos que una mano', () => {
   it('no tumban la pieza (tapping o un acorde de otro instrumento)', () => {
     const n = (pitch: number, string?: number, fret?: number) => ({
-      ...createNoteEvent({ pitch, start: 0, end: 1, velocity: 80 }),
+      ...createNoteEvent({ pitch, start: 0, end: 1, velocity: 80, origin: 'midi-file' }),
       ...(string !== undefined ? { string, fret: fret! } : {}),
     });
     const fijas = asignarTrastes([n(67, 2, 8), n(76, 1, 12), n(69, 3, 14)]);
@@ -71,5 +78,47 @@ describe('batería', () => {
     expect(piezaDeNota(46)!.id).toBe('hihat');
     expect(piezaDeNota(60)).toBeNull();
     expect(new Set(PIEZAS_BATERIA.map((p) => p.id)).size).toBe(PIEZAS_BATERIA.length);
+  });
+});
+
+describe('cambiar de afinación', () => {
+  const nota = (pitch: number, string?: number, fret?: number, start = 0) => ({
+    ...createNoteEvent({ pitch, start, end: start + 1, velocity: 80, origin: 'midi-file' }),
+    ...(string !== undefined ? { string, fret: fret! } : {}),
+  });
+  const lugares = (notas: ReturnType<typeof nota>[], afinacion: readonly number[]) =>
+    asignarTrastes(notas, afinacion).map((n) => [n.string, n.fret]);
+
+  it('cada nota se queda en su cuerda con el traste que le toca', () => {
+    // Mi quinta (6:0, 5:2) en Drop D: el Mi grave ya no es al aire.
+    const quinta = [nota(40, 6, 0), nota(47, 5, 2)];
+    expect(lugares(quinta, AFINACIONES['drop-d'])).toEqual([
+      [6, 2],
+      [5, 2],
+    ]);
+    // De vuelta a la normal queda como estaba.
+    expect(lugares(asignarTrastes(quinta, AFINACIONES['drop-d']), AFINACIONES.estandar)).toEqual([
+      [6, 0],
+      [5, 2],
+    ]);
+  });
+
+  it('lo que ya no cabe en su cuerda se busca en otra', () => {
+    expect(lugares([nota(86, 1, 22)], AFINACIONES['tono-abajo'])).toEqual([[undefined, undefined]]);
+    expect(lugares([nota(69, 3, 14)], [64, 59, 71, 50, 45, 40])).toEqual([[1, 5]]);
+  });
+
+  it('aparece la nota grave que antes no existía', () => {
+    expect(lugares([nota(38)], AFINACIONES.estandar)).toEqual([[undefined, undefined]]);
+    expect(lugares([nota(38)], AFINACIONES['drop-d'])).toEqual([[6, 0]]);
+    expect(lugares([nota(26)], afinacionDe('bass', 'bajo-drop-d'))).toEqual([[4, 0]]);
+  });
+
+  it('todas las afinaciones de la lista existen y una ajena cae en la normal', () => {
+    for (const inst of ['guitar', 'bass'] as const)
+      for (const { value } of AFINACIONES_DE[inst])
+        expect(afinacionDe(inst, value)).toBe(AFINACIONES[value]);
+    expect(afinacionDe('bass', 'drop-d')).toBe(AFINACIONES.bajo);
+    expect(nombresCuerdas(AFINACIONES.dadgad)).toEqual(['D', 'A', 'G', 'D', 'A', 'D']);
   });
 });

@@ -161,6 +161,32 @@ function midiPiano(): Buffer {
   return Buffer.concat([cabeza, Buffer.from('MTrk'), largo, Buffer.from(datos)]);
 }
 
+test('piano: las manos que tocan se cargan y se dibujan sobre las teclas', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular', 'Capturas de escritorio');
+  test.setTimeout(120_000);
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  await page.goto('/estudio?instrumento=piano');
+  await page.locator('input[accept=".mid,.midi,audio/midi"]').setInputFiles({
+    name: 'acordes.mid',
+    mimeType: 'audio/midi',
+    buffer: midiPiano(),
+  });
+  await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeEnabled();
+  const modelo = page.waitForResponse((r) => r.url().includes('/modelos3d/mano/scene.gltf'));
+  await page.getByRole('switch', { name: 'Manos que tocan' }).click();
+  expect((await modelo).ok()).toBe(true);
+  const lienzo = page.getByRole('img', { name: 'Visualizador de notas' });
+  await page.waitForTimeout(4000);
+  const conManos = await lienzo.screenshot({ path: 'test-results/capturas/fase11-manos.png' });
+  await page.getByRole('switch', { name: 'Manos que tocan' }).click();
+  await page.waitForTimeout(600);
+  expect(conManos.equals(await lienzo.screenshot())).toBe(false);
+  expect(errores).toEqual([]);
+});
+
 test('piano con acabado de calidad: notas redondeadas, teclado realista, humo (pedido 41)', async ({
   page,
 }, info) => {
@@ -291,6 +317,35 @@ test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => 
   const pausar = page.getByRole('button', { name: 'Pausar', exact: true });
   if (await pausar.isVisible()) await pausar.click();
   await lienzo.screenshot({ path: 'test-results/capturas/guitarra3d-vertical.png' });
+});
+
+test('bajo en 3D: su propio modelo, con las dos manos, y se puede pintar', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'Capturas de escritorio');
+  test.setTimeout(240_000);
+  const modelo = page.waitForResponse((r) => r.url().includes('modelos3d/bajo/guitarra.gltf'));
+  await page.goto('/estudio');
+  await page
+    .getByRole('button', { name: /rock/ })
+    .filter({ hasText: /Bajo/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
+    timeout: 30_000,
+  });
+  await page.getByRole('switch', { name: 'Bajo en 3D' }).click();
+  const lienzo = page.getByRole('img', { name: 'Bajo en 3D' });
+  await expect(lienzo).toBeVisible({ timeout: 30_000 });
+  expect((await modelo).ok()).toBe(true);
+  // El modelo no se elige: es el del bajo.
+  await expect(page.getByRole('radiogroup', { name: 'Modelo' })).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Manos translúcidas' }).click();
+  await page.getByText('Pintar el bajo').click();
+  await page
+    .getByRole('radiogroup', { name: 'Cuerpo' })
+    .getByRole('radio', { name: 'Azul' })
+    .click();
+  await page.waitForTimeout(3000);
+  await lienzo.screenshot({ path: 'test-results/capturas/bajo3d.png' });
 });
 
 test('batería en 3D: cámaras, colores y vuelta a la vista plana', async ({ page }, info) => {

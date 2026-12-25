@@ -48,19 +48,21 @@ export function conTecnicas(notes: readonly NoteEvent[]): NoteEvent[] {
       if (salto === 0) continue;
       const desliz = a.desliz ?? 0;
       const sube = salto > 0;
+      // Hacia o desde la cuerda al aire no se puede deslizar: no hay dedo que arrastrar.
+      const alAire = a.fret === 0 || b.fret === 0;
       if (a.tecnica === 'tap' && !sube) {
         // El tapping se suelta tirando de la cuerda: suena la que la otra mano ya tenía pisada.
         b.tecnica = 'pull';
-      } else if (Math.abs(desliz) >= BEND_MINIMO && desliz > 0 === sube) {
+      } else if (!alAire && Math.abs(desliz) >= BEND_MINIMO && desliz > 0 === sube) {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
       } else if (salto >= 5) {
         // Un salto grande hacia arriba sin deslizarse: lo pisa la otra mano (tapping). Si suena más
         // fuerte que la anterior, se pulsó: es la octava de una línea de bajo, no un tapping.
         if (b.velocity <= a.velocity) b.tecnica = 'tap';
-      } else if (Math.abs(salto) >= 3) {
+      } else if (!alAire && Math.abs(salto) >= 3) {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
       } else if (b.velocity < a.velocity * 0.9) {
-        // Uno o dos trastes, sin golpe de púa (suena más suave): hammer-on o pull-off.
+        // Uno o dos trastes (o la cuerda al aire), sin golpe de púa (suena más suave): hammer-on o pull-off.
         b.tecnica = sube ? 'hammer' : 'pull';
       }
     }

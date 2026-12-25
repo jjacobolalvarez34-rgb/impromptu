@@ -50,6 +50,7 @@ import { DELGADEZ, HALO, PintorNotas, esEstiloNuevo } from './estilos-nota';
 import type { Spark } from './sparks';
 import { getTheme, hexToNumber } from './themes';
 import type { Theme } from './themes';
+import type { ManosPiano } from './manospiano';
 
 /** 'theme', un color (0xRRGGBB) o 'transparent'. */
 export type Background = 'theme' | 'transparent' | number;
@@ -92,6 +93,9 @@ export const DEFAULT_SETTINGS: VisualSettings = {
     elevacion: 0,
   },
 };
+
+/** Con las manos a la vista el teclado sube al menos esto (parte del alto), para que quepan. */
+const ELEVACION_MANOS = 0.17;
 
 const MAX_SPARKS = 4000;
 /** Batería real (pedido 40): cuánto antes aparece el anillo y cuánto dura la onda (s). */
@@ -275,6 +279,11 @@ export class Visualizer {
   private readonly videoBlur = new BlurFilter({ strength: 14, quality: 3 });
   private videoFrame: CanvasImageSource | null = null;
   private calibration: KeyboardCalibration | null = null;
+  /** Manos del pianista sobre las teclas: un lienzo de Three.js puesto como textura. */
+  private manos: ManosPiano | null = null;
+  private baseManos: string | null = null;
+  private readonly manosSprite = new Sprite();
+  private texManos: Texture | null = null;
   private videoSize = { width: 0, height: 0 };
   private readonly barLabelPool: Pool<Text>;
   private readonly glowPool: Pool<Sprite>;
@@ -417,10 +426,11 @@ export class Visualizer {
       this.keys,
       this.penumbra,
       this.teclasLayer,
-      this.luces,
-      this.resplandor.capa,
       this.pedal,
       this.pedalLabel,
+      this.manosSprite,
+      this.luces,
+      this.resplandor.capa,
       this.nombresParches,
       this.pulso,
       this.insetLayer,
@@ -455,7 +465,7 @@ export class Visualizer {
   setTake(take: Take | null): void {
     this.tomaActual = take;
     this.direction = 'fall';
-    this.carriles = take ? carriles(take.tracks, instrumentoDe(take)) : null;
+    this.carriles = take ? carriles(take.tracks, instrumentoDe(take), this.settings.show) : null;
     this.pistaDe.clear();
     this.cuerdaPua = null;
     this.puaY = null;
@@ -492,7 +502,78 @@ export class Visualizer {
         k.width *= this.anchoMastil;
       }
     }
+    this.manos?.setTake(this.carriles ? null : take, this.keyboard);
     this.revisarBase();
+    this.medirMarco(this.layout.width, this.layout.height);
+  }
+
+  /**
+   * Carga las manos del pianista (con `null` se quitan). `base` es la carpeta de los modelos. Se
+   * ven solo con piano, al reproducir una toma y con el ajuste `manosPiano` encendido.
+   */
+  async setManos(base: string | null): Promise<void> {
+    this.baseManos = base;
+    if (base === null || this.manos) {
+      this.medirMarco(this.layout.width, this.layout.height);
+      return;
+    }
+    const { ManosPiano: Manos } = await import('./manospiano');
+    const manos = await Manos.create(base);
+    // Mientras cargaba pudieron apagarlas, pedirlas dos veces o cerrar el visualizador.
+    if (this.baseManos === null || this.manos || this.cerrado) {
+      manos.destroy();
+      return;
+    }
+    this.manos = manos;
+    manos.setTake(this.carriles ? null : this.tomaActual, this.keyboard);
+    this.medirMarco(this.layout.width, this.layout.height);
+  }
+  private cerrado = false;
+
+  /** ¿Las manos van en este cuadro? Sobre el video de la cámara ya están las de verdad. */
+  private conManos(): boolean {
+    return (
+      this.baseManos !== null &&
+      this.manos?.activas === true &&
+      this.direction === 'fall' &&
+      this.carriles === null &&
+      this.settings.show.manosPiano === true &&
+      this.settings.layout === 'visualizer'
+    );
+  }
+
+  private medirMarco(width: number, height: number): void {
+    const elevacion = this.settings.estilo?.elevacion ?? 0;
+    this.layout = frameLayout(
+      width,
+      height,
+      this.settings.effects.fallSpeed,
+      this.settings.show.bigPedal === true,
+      this.conManos() ? Math.max(ELEVACION_MANOS, elevacion) : elevacion,
+    );
+  }
+
+  private drawManos(t: number, camera: boolean): void {
+    const va = !camera && this.conManos();
+    this.manosSprite.visible = va;
+    if (!va || !this.manos) return;
+    const { colors } = this.settings;
+    this.manos.setColores(colors.right, colors.left);
+    const { y, alto } = this.manos.render(
+      t,
+      this.layout,
+      this.keyboard,
+      this.app.renderer.resolution,
+    );
+    const { canvas } = this.manos;
+    this.texManos ??= Texture.from(canvas);
+    const { source } = this.texManos;
+    if (source.pixelWidth !== canvas.width || source.pixelHeight !== canvas.height)
+      source.resize(canvas.width, canvas.height);
+    source.update();
+    this.manosSprite.texture = this.texManos;
+    this.manosSprite.position.set(0, y);
+    this.manosSprite.setSize(this.layout.width, alto);
   }
 
   /**
@@ -511,6 +592,7 @@ export class Visualizer {
       this.carriles = carriles(
         [{ id: 'vivo', instrument, name: '', notes, pedals: [] }],
         instrument,
+        this.settings.show,
       );
       this.index = { notes: this.carriles?.notas ?? [], maxDuration: Infinity };
       this.pedals = [];
@@ -529,18 +611,21 @@ export class Visualizer {
   }
 
   setSettings(settings: VisualSettings): void {
-    const cambianFlechas = this.settings.show.strums !== settings.show.strums;
+    const antes = this.settings.show;
+    const cambianFlechas = antes.strums !== settings.show.strums;
+    const cambiaAfinacion =
+      antes.afinacion !== settings.show.afinacion ||
+      antes.afinacionBajo !== settings.show.afinacionBajo;
     this.settings = settings;
-    if (cambianFlechas && this.carriles?.instrument === 'guitar') this.setTake(this.tomaActual);
+    const cual = this.carriles?.instrument;
+    if (
+      (cambianFlechas && cual === 'guitar') ||
+      (cambiaAfinacion && (cual === 'guitar' || cual === 'bass'))
+    )
+      this.setTake(this.tomaActual);
     this.theme = getTheme(settings.themeId);
     this.applyBackground();
-    this.layout = frameLayout(
-      this.layout.width,
-      this.layout.height,
-      settings.effects.fallSpeed,
-      settings.show.bigPedal === true,
-      settings.estilo?.elevacion ?? 0,
-    );
+    this.medirMarco(this.layout.width, this.layout.height);
   }
 
   /**
@@ -564,13 +649,7 @@ export class Visualizer {
 
   resize(width: number, height: number): void {
     this.app.renderer.resize(width, height);
-    this.layout = frameLayout(
-      width,
-      height,
-      this.settings.effects.fallSpeed,
-      this.settings.show.bigPedal === true,
-      this.settings.estilo?.elevacion ?? 0,
-    );
+    this.medirMarco(width, height);
   }
 
   /** Dibuja el instante t. Determinista: mismo t, mismo cuadro. */
@@ -925,6 +1004,7 @@ export class Visualizer {
       this.teclaPool.begin();
       this.teclaPool.end();
     } else this.drawKeyboard(colors);
+    this.drawManos(t, camera);
 
     // Brillo sobre las teclas que suenan
     this.glowPool.begin();
@@ -1264,6 +1344,8 @@ export class Visualizer {
   }
 
   destroy(): void {
+    this.cerrado = true;
+    this.manos?.destroy();
     this.resplandor.soltar();
     this.app.destroy(false, { children: true, texture: true });
   }

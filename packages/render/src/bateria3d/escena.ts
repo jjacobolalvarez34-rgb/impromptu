@@ -39,15 +39,15 @@ import type { Texture } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { Take } from '@impromptu/core';
-import { PIEZAS_BATERIA } from '@impromptu/core';
+import type { ConfigBateria, Take } from '@impromptu/core';
+import { CAMPANA_RIDE, PIEZAS_BATERIA, bombosDe, piezaEnKit, piezaExacta } from '@impromptu/core';
 import { espacio } from '../guitarra3d/espacio';
 import { estudio } from '../guitarra3d/estudio';
 import { PasoEscena } from '../guitarra3d/pasoEscena';
 import { Ritmo } from '../guitarra3d/ritmo';
 import { COLOR_PIEZA, carrilesBateria } from '../instrumentos';
 import type { Baqueta } from '../baquetas';
-import { LACAS_BATERIA, armarBateria, armarTarima } from './cuerpo';
+import { LACAS_BATERIA, RADIO_TARIMA, armarBateria, armarTarima } from './cuerpo';
 import type { Cuerpo, LacaBateria } from './cuerpo';
 import {
   LARGO_BAQUETA,
@@ -57,10 +57,11 @@ import {
   maza,
   mecer,
   moverBaqueta,
+  pies,
   ultimo,
 } from './golpes3d';
 import type { Golpe3D, LugarGolpe } from './golpes3d';
-import { giro, normal, pieza3d, puntoGolpe } from './kit';
+import { giro, normal, puntoCampana, puntoGolpe } from './kit';
 import type { Pieza3D } from './kit';
 
 export type CamaraBateria = 'baterista' | 'publico' | 'arriba';
@@ -93,14 +94,33 @@ const CERCA = 0.9;
 const LETRAS = 14;
 const NEGRO = new Color(0x000000);
 
+/** Colores de las piezas que solo traen los kits grandes; las demás, los de la vista plana. */
+const COLORES = new Map<string, string>([
+  ...PIEZAS_BATERIA.map((p, i) => [p.id, COLOR_PIEZA[i]!] as const),
+  ['bombo-2', '#FFC24D'],
+  ['tom-2', '#8FD3FF'],
+  ['tom-4', '#4FB396'],
+  ['tom-piso-2', '#9B6BFF'],
+  ['crash-2', '#FF8F66'],
+  ['splash', '#FFE9A8'],
+  ['china', '#FF4F7B'],
+  ['ride-2', '#D9A441'],
+  ['cencerro', '#F4F1DE'],
+]);
+
 interface GolpeVisible extends Golpe3D {
-  indice: number;
+  /** La pieza que pide la nota, la tenga o no el kit que se ve. */
+  pide: string;
+  /** En la campana del platillo, no en el borde. */
+  campana?: boolean;
   baqueta?: Baqueta;
 }
 
 interface Marca {
   pieza: Pieza3D;
   punto: Vector3;
+  /** Dónde cae un golpe de campana. */
+  campana: Vector3;
   color: Color;
   golpes: GolpeVisible[];
   /** Cuánto alumbra: un color claro sobre un parche blanco encandila. */
@@ -111,6 +131,16 @@ interface Marca {
   mira: Mesh<RingGeometry, MeshBasicMaterial>;
   onda: Mesh<RingGeometry, MeshBasicMaterial>;
 }
+
+/** Cuánto se mece cada platillo al golpearlo (rad). */
+const MECE: Readonly<Record<string, number>> = {
+  crash: 0.2,
+  'crash-2': 0.2,
+  splash: 0.26,
+  china: 0.18,
+  ride: 0.1,
+  'ride-2': 0.12,
+};
 
 /** Hacia dónde mira cada cámara y cuánto del kit tiene que caber (mitad del ancho y del alto). */
 const CAMARAS: Readonly<
@@ -138,7 +168,15 @@ export class Bateria3D {
   private readonly bloom: UnrealBloomPass;
   private readonly pasoEscena: PasoEscena;
   private readonly ritmo: Ritmo | null;
-  private readonly cuerpo: Cuerpo;
+  private cuerpo: Cuerpo;
+  private readonly tarima: Group;
+  private config: ConfigBateria = {};
+  private laca: LacaBateria = 'roja';
+  /** Cuánto más ancho que el de fábrica es el kit y dónde queda su centro. */
+  private tamano = 1;
+  private centro = 0.03;
+  /** El borde de cada pieza: la cámara se aleja hasta que quepan todos. */
+  private bordes: Vector3[] = [];
   private readonly filo: MeshStandardMaterial;
   private readonly marcas = new Map<string, Marca>();
   private readonly fichas: InstancedMesh;
@@ -151,6 +189,8 @@ export class Bateria3D {
   private readonly letras: Sprite[] = [];
   private readonly texturas = new Map<string, Texture>();
   private golpes: GolpeVisible[] = [];
+  private readonly porLiberar: (() => void)[] = [];
+  private pisadas: Record<'R' | 'L', GolpeVisible[]> = { R: [], L: [] };
   private manos: Record<'R' | 'L', GolpeVisible[]> = { R: [], L: [] };
   private camara: CamaraBateria = 'baterista';
   private intro = true;
@@ -200,14 +240,12 @@ export class Bateria3D {
     const tarima = armarTarima();
     this.filo = tarima.filo;
     this.cuerpo = armarBateria();
-    this.scene.add(tarima.grupo, this.cuerpo.grupo);
+    this.tarima = tarima.grupo;
+    this.scene.add(this.tarima, this.cuerpo.grupo);
 
     const brillo = resplandor();
     this.texturas.set('brillo', brillo);
-    PIEZAS_BATERIA.forEach((p, i) => {
-      const x = pieza3d(p.id);
-      if (x) this.marcas.set(p.id, this.crearMarca(x, new Color(COLOR_PIEZA[i]), brillo));
-    });
+    this.marcar();
 
     // Los golpes se dibujan todos juntos (una llamada por forma), no uno por uno.
     const pasta = new MeshStandardMaterial({ roughness: 0.32, metalness: 0.1 });
@@ -283,20 +321,22 @@ export class Bateria3D {
 
   setTake(take: Take | null): void {
     const c = carrilesBateria(take?.tracks ?? []);
+    const altura = new Map(
+      (take?.tracks ?? []).flatMap((x) => x.notes.map((n) => [n.id, n.pitch])),
+    );
     this.golpes = c.notas.map((n) => {
       const m = c.meta.get(n.id);
       return {
         t: n.start,
-        pieza: PIEZAS_BATERIA[n.pitch]!.id,
+        pieza: '',
+        pide: piezaExacta(altura.get(n.id) ?? 0) ?? PIEZAS_BATERIA[n.pitch]!.id,
+        ...(altura.get(n.id) === CAMPANA_RIDE ? { campana: true } : {}),
         fuerza: Math.max(0.15, Math.min(1, n.velocity / 127)),
-        indice: n.pitch,
         ...(m?.abierto ? { abierto: true } : {}),
         ...(m?.baqueta ? { baqueta: m.baqueta } : {}),
       };
     });
-    for (const [id, m] of this.marcas) m.golpes = this.golpes.filter((g) => g.pieza === id);
-    for (const mano of ['R', 'L'] as const)
-      this.manos[mano] = this.golpes.filter((g) => g.baqueta === mano);
+    this.repartir();
     this.antes = Math.max(0, INTRO + RESPIRO - (this.golpes[0]?.t ?? INTRO + RESPIRO));
   }
 
@@ -314,7 +354,77 @@ export class Bateria3D {
   }
 
   setLaca(l: LacaBateria): void {
-    this.cuerpo.laca.color.set(LACAS_BATERIA[l]);
+    this.laca = l;
+    this.cuerpo.laca.color.set(this.config.color ?? LACAS_BATERIA[l]);
+  }
+
+  /** Cambia la batería: kit, piezas, tamaños, lugares, bombos, platillos, color y nombre. */
+  setKit(config: ConfigBateria): void {
+    if (JSON.stringify(config) === JSON.stringify(this.config)) return;
+    this.config = config;
+    // Lo de antes se libera después de dibujar lo nuevo: así los materiales no se compilan otra vez.
+    const antes = this.cuerpo;
+    this.scene.remove(antes.grupo);
+    this.porLiberar.push(() => antes.destruir());
+    this.cuerpo = armarBateria(config);
+    this.scene.add(this.cuerpo.grupo);
+    this.marcar();
+    this.repartir();
+    this.setLaca(this.laca);
+  }
+
+  /** Luces, miras y ondas de cada pieza del kit, y cuánto espacio ocupa. */
+  private marcar(): void {
+    for (const m of this.marcas.values())
+      for (const malla of [m.luz, m.mira, m.onda]) {
+        if (!malla) continue;
+        this.scene.remove(malla);
+        this.porLiberar.push(() => {
+          malla.geometry.dispose();
+          malla.material.dispose();
+        });
+      }
+    this.marcas.clear();
+    const brillo = this.texturas.get('brillo')!;
+    let [izq, der, piso] = [0, 0, 0];
+    this.bordes = [];
+    for (const x of this.cuerpo.piezas) {
+      this.marcas.set(x.id, this.crearMarca(x, new Color(COLORES.get(x.id) ?? '#ffffff'), brillo));
+      izq = Math.min(izq, x.centro.x - x.r);
+      der = Math.max(der, x.centro.x + x.r);
+      for (let i = 0; i < 8 && x.tipo !== 'pie'; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const borde = new Vector3(Math.cos(a) * x.r, 0, Math.sin(a) * x.r);
+        if (x.tipo === 'bombo') borde.set(borde.x, borde.z, 0);
+        else borde.applyEuler(giro(x));
+        this.bordes.push(borde.add(x.centro));
+      }
+      piso = Math.max(piso, Math.hypot(x.centro.x, x.centro.z) + 0.24);
+    }
+    this.centro = (izq + der) / 2;
+    this.tamano = Math.max(0.94, (der - izq) / 1.86);
+    const r = Math.max(1, piso / RADIO_TARIMA);
+    this.tarima.scale.set(r, 1, r);
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** A qué pieza del kit va cada golpe, y con qué mano o pie. */
+  private repartir(): void {
+    const hay = new Set(this.marcas.keys());
+    const bombos = this.golpes.filter((g) => g.pide === 'bombo');
+    const izquierdo = pies(
+      bombos.map((g) => g.t),
+      bombosDe(this.config) !== 'uno',
+    );
+    this.pisadas = { R: [], L: [] };
+    bombos.forEach((g, i) => this.pisadas[izquierdo[i] ? 'L' : 'R'].push(g));
+    const zurdos = new Set(this.pisadas.L);
+    for (const g of this.golpes)
+      g.pieza =
+        zurdos.has(g) && hay.has('bombo-2') ? 'bombo-2' : (piezaEnKit(g.pide, hay) ?? 'caja');
+    for (const [id, m] of this.marcas) m.golpes = this.golpes.filter((g) => g.pieza === id);
+    for (const mano of ['R', 'L'] as const)
+      this.manos[mano] = this.golpes.filter((g) => g.baqueta === mano);
   }
 
   /** Segundos que la intro necesita antes del inicio de la pieza: el reloj arranca en `-entrada`. */
@@ -340,9 +450,11 @@ export class Bateria3D {
     this.colocarCamara(t);
     if (this.ritmo) this.pasoEscena.suavizado = this.ritmo.suavizado(t, performance.now());
     this.composer.render();
+    for (const liberar of this.porLiberar.splice(0)) liberar();
   }
 
   destroy(): void {
+    for (const liberar of this.porLiberar.splice(0)) liberar();
     this.pasoEscena.dispose();
     this.composer.dispose();
     this.cuerpo.destruir();
@@ -397,7 +509,8 @@ export class Bateria3D {
     orientar(onda, alto, punto);
     const claro = 0.3 * color.r + 0.59 * color.g + 0.11 * color.b;
     const fuerza = (x.tipo === 'platillo' ? 0.5 : 0.8) * (1 - 0.65 * claro);
-    return { pieza: x, punto, color, brillo: fuerza, golpes: [], luz, mira, onda };
+    const campana = x.tipo === 'platillo' ? puntoCampana(x) : punto;
+    return { pieza: x, punto, campana, color, brillo: fuerza, golpes: [], luz, mira, onda };
   }
 
   private crearBaqueta(color: number): Group {
@@ -472,17 +585,21 @@ export class Bateria3D {
       const g = this.cuerpo.platillos.get(id);
       if (g) {
         // Se inclina hacia donde le pegan (el borde de adelante baja) y vuelve.
-        const e =
-          id === 'hihat' ? 0.035 + 0.05 * apertura(m.golpes, t) : id === 'crash' ? 0.2 : 0.1;
+        const e = id === 'hihat' ? 0.035 + 0.05 * apertura(m.golpes, t) : (MECE[id] ?? 0.1);
         g.rotation.copy(giro(m.pieza));
         g.rotation.x += mecer(m.golpes, t, e);
       }
     }
     const hh = this.marcas.get('hihat');
     if (hh) this.cuerpo.hihatArriba.position.y = hh.pieza.centro.y + 0.03 * apertura(hh.golpes, t);
-    const bombo = this.marcas.get('bombo')?.golpes ?? [];
-    this.cuerpo.maza.rotation.x = 0.02 + 0.75 * maza(bombo, t);
-    this.filo.emissiveIntensity = 0.8 + 1.6 * destello(bombo, t, 0.4);
+    let late = 0;
+    for (const pie of ['R', 'L'] as const) {
+      const pisadas = this.pisadas[pie];
+      const m = this.cuerpo.mazas[pie];
+      if (m) m.rotation.x = 0.02 + 0.75 * maza(pisadas, t);
+      late = Math.max(late, destello(pisadas, t, 0.4));
+    }
+    this.filo.emissiveIntensity = 0.8 + 1.6 * late;
   }
 
   private moverGolpes(t: number): void {
@@ -511,7 +628,7 @@ export class Bateria3D {
       // Aparece de a poco arriba y cae derecho sobre su pieza, a velocidad constante.
       const nace = Math.min(1, (VENTANA - falta) / 0.25);
       const talla = nace * (0.72 + 0.4 * g.fuerza);
-      const lugar = marca.punto.clone();
+      const lugar = (g.campana ? marca.campana : marca.punto).clone();
       lugar.y += 0.012 + (falta / VENTANA) * caida;
       const q = derecho.setFromEuler(x.tipo === 'bombo' ? new Euler() : giro(x));
       m.compose(lugar, q, new Vector3(talla, talla, talla));
@@ -580,12 +697,14 @@ export class Bateria3D {
       g.visible = this.verBaquetas;
       if (!this.verBaquetas) continue;
       const hombro = this.hombros[mano];
-      const lugar = (id: string): LugarGolpe => {
-        const punto = this.marcas.get(id)!.punto.clone();
+      const lugar = (id: string, g?: Golpe3D): LugarGolpe => {
+        const marca = this.marcas.get(id)!;
+        const campana = (g as GolpeVisible | undefined)?.campana;
+        const punto = (campana ? marca.campana : marca.punto).clone();
         // La punta (una bolita) se apoya sobre el parche, no dentro.
         punto.y += 0.008;
         // Las dos manos en el mismo parche: cada una de su lado.
-        if (pieza3d(id)!.tipo === 'tambor') punto.x += mano === 'R' ? 0.03 : -0.03;
+        if (marca.pieza.tipo === 'tambor') punto.x += mano === 'R' ? 0.03 : -0.03;
         return { punto, haciaMi: haciaLaMano(punto, hombro) };
       };
       const espera = new Vector3(mano === 'R' ? -0.16 : -0.38, 0.76, 0.3);
@@ -601,14 +720,34 @@ export class Bateria3D {
     }
   }
 
+  /** Distancia a la que caben todas las piezas, con un poco de aire a los lados. */
+  private lejosPara(dir: Vector3, mira: Vector3, media: number): number {
+    const lado = new Vector3(0, 1, 0).cross(dir).normalize();
+    const alto = dir.clone().cross(lado);
+    let lejos = 0;
+    for (const b of this.bordes) {
+      const v = b.clone().sub(mira);
+      const x = Math.abs(v.dot(lado)) / (media * this.camera.aspect * 0.96);
+      const y = Math.abs(v.dot(alto)) / (media * 0.97);
+      lejos = Math.max(lejos, v.dot(dir) + Math.max(x, y));
+    }
+    return lejos;
+  }
+
   private colocarCamara(t: number): void {
     const c = CAMARAS[this.camara];
     const vertical = this.camera.aspect < 1;
     const media = Math.tan((this.camera.fov * Math.PI) / 360);
-    const ancho = c.cabe[0] * (vertical ? 0.93 : 1);
-    const lejos = Math.max(ancho / (media * this.camera.aspect), c.cabe[1] / media);
+    const ancho = c.cabe[0] * this.tamano * (vertical ? 0.93 : 1);
+    const altura = c.cabe[1] * (1 + (this.tamano - 1) * 0.75);
     const dir = new Vector3(...c.dir).normalize();
     const mira = new Vector3(...c.mira);
+    mira.x += this.centro - 0.04;
+    const lejos = Math.max(
+      ancho / (media * this.camera.aspect),
+      altura / media,
+      this.lejosPara(dir, mira, media),
+    );
     // En vertical sobra alto: se sube la mirada para ver caer los golpes desde más arriba.
     if (vertical && this.camara !== 'arriba') mira.y += 0.42;
     const e = this.intro ? suave((t + this.antes) / INTRO) : 1;

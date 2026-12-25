@@ -1,5 +1,5 @@
 import {
-  AFINACIONES,
+  afinacionDe,
   asignarTrastes,
   createNoteEvent,
   createTake,
@@ -33,16 +33,21 @@ export function instrumentoDeTexto(texto: string | null): Instrument | null {
   return null;
 }
 
+/** Las cuerdas al aire de la guitarra o del bajo, con la afinación de los ajustes. */
+export function afinacionElegida(instrumento: Instrument): readonly number[] {
+  const { show } = useStudio.getState().settings;
+  return instrumento === 'bass'
+    ? afinacionDe('bass', show.afinacionBajo)
+    : afinacionDe('guitar', show.afinacion);
+}
+
 /**
  * Pasa una toma al instrumento elegido: sus pistas quedan con él y, en guitarra y bajo, cada nota
  * con su cuerda y traste (el recorrido más cómodo para la mano).
  */
 export function conInstrumento(take: Take, instrumento: Instrument): Take {
   if (instrumento === 'piano') return take;
-  const afinacion =
-    instrumento === 'bass'
-      ? AFINACIONES.bajo
-      : AFINACIONES[useStudio.getState().guitarra.afinacion];
+  const afinacion = afinacionElegida(instrumento);
   return {
     ...take,
     tracks: take.tracks.map((t) => ({

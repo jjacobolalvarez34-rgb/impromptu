@@ -1,3 +1,4 @@
+import { AFINACIONES_DE, afinacionDe, nombresCuerdas } from '@impromptu/core';
 import type { PedalKind } from '@impromptu/core';
 import {
   ESTILOS_LISTOS,
@@ -12,6 +13,8 @@ import type { Instrument } from '@impromptu/core';
 import { autoAssign } from './edit';
 import { ColorField } from './ColorField';
 import { Opciones, Seccion } from './SeccionAjustes';
+import { EditorBateria, KITS_UI } from './EditorBateria';
+import { EditorGuitarra } from './EditorGuitarra';
 import { EstilosPiano, LuzPiano, PolvoDeLuz } from './EditorEfectos';
 import { CalidadDelPiano, PanelSustain, useResumenPiano } from './SonidoPiano';
 import { useStudio } from './store';
@@ -23,12 +26,6 @@ const TIMBRES = [
   { value: 'nylon', label: 'Nylon' },
   { value: 'acero', label: 'Acero' },
   { value: 'electrica', label: 'Eléctrica' },
-] as const;
-
-const AFINACIONES_UI = [
-  { value: 'estandar', label: 'Estándar' },
-  { value: 'drop-d', label: 'Drop D' },
-  { value: 'medio-tono-abajo', label: 'Medio tono abajo' },
 ] as const;
 
 const SENSIBILIDAD = [
@@ -50,6 +47,31 @@ const BRILLO_DE: Record<Instrument, string> = {
   bass: 'Brillo del traste',
   drums: 'Brillo del parche',
 };
+
+/** La afinación de la guitarra o del bajo, y cómo queda cada cuerda. */
+function Afinaciones({ instrumento }: { instrumento: 'guitar' | 'bass' }) {
+  const show = useStudio((s) => s.settings.show);
+  const clave = instrumento === 'bass' ? 'afinacionBajo' : 'afinacion';
+  const opciones = AFINACIONES_DE[instrumento];
+  const cuerdas = nombresCuerdas(afinacionDe(instrumento, show[clave])).reverse();
+  return (
+    <>
+      <Opciones
+        label="Afinación"
+        options={opciones}
+        value={show[clave] ?? opciones[0]!.value}
+        onChange={(v) => {
+          const { settings, setSettings } = useStudio.getState();
+          setSettings({ show: { ...settings.show, [clave]: v } });
+        }}
+      />
+      <p className="ui-secundario">
+        De la más grave a la más aguda: {cuerdas.join(' ')}. La pieza suena igual; cambian los
+        trastes donde se toca.
+      </p>
+    </>
+  );
+}
 
 /** Pedidos 42 y 65: de dónde sale el color de cada nota (como el panel de SeeMusic). */
 const MODOS_COLOR = [
@@ -119,12 +141,6 @@ const CAMARAS_BATERIA = [
   { value: 'baterista', label: 'Del baterista' },
   { value: 'publico', label: 'Del público' },
   { value: 'arriba', label: 'Desde arriba' },
-] as const;
-const LACAS = [
-  { value: 'roja', label: 'Roja' },
-  { value: 'negra', label: 'Negra' },
-  { value: 'azul', label: 'Azul' },
-  { value: 'ambar', label: 'Ámbar' },
 ] as const;
 
 const KEYBOARDS = [
@@ -286,6 +302,11 @@ export function SettingsPanel() {
             value={estilo?.teclado ?? 'realista'}
             onChange={(teclado) => setEstilo({ teclado })}
           />
+          <Switch
+            label="Manos que tocan"
+            checked={settings.show.manosPiano === true}
+            onChange={(manosPiano) => setShow({ manosPiano })}
+          />
           {parteDeAbajo}
         </Seccion>
       )}
@@ -298,7 +319,8 @@ export function SettingsPanel() {
             en3d
               ? lista(
                   'En 3D',
-                  nombre(MODELOS_3D, settings.show.modelo3d ?? 'renend'),
+                  instrumento === 'guitar' &&
+                    nombre(MODELOS_3D, settings.show.modelo3d ?? 'renend'),
                   nombre(CAMARAS_3D, settings.show.camara3d ?? 'baja'),
                 )
               : 'Mástil plano'
@@ -306,31 +328,38 @@ export function SettingsPanel() {
         >
           {/* Pedido 63 (como Whammy): la guitarra en 3D, con su cámara. */}
           <Switch
-            label="Guitarra en 3D"
+            label={instrumento === 'bass' ? 'Bajo en 3D' : 'Guitarra en 3D'}
             checked={guitarraEn3d}
             onChange={(vista3d) => setShow({ vista3d })}
           />
           {en3d ? (
             <>
-              <Opciones
-                label="Modelo"
-                options={MODELOS_3D}
-                value={settings.show.modelo3d ?? 'renend'}
-                onChange={(modelo3d) => setShow({ modelo3d })}
-              />
+              {instrumento === 'guitar' && (
+                <Opciones
+                  label="Modelo"
+                  options={MODELOS_3D}
+                  value={settings.show.modelo3d ?? 'renend'}
+                  onChange={(modelo3d) => setShow({ modelo3d })}
+                />
+              )}
               <Opciones
                 label="Cámara"
                 options={CAMARAS_3D}
                 value={settings.show.camara3d ?? 'baja'}
                 onChange={(camara3d) => setShow({ camara3d })}
               />
+              {instrumento === 'bass' ? (
+                <EditorGuitarra cual="bajo3d" />
+              ) : (
+                settings.show.modelo3d !== 'provisional' && <EditorGuitarra cual="guitarra3d" />
+              )}
               <Switch
                 label="Intro de cámara"
                 checked={settings.show.intro3d !== false}
                 onChange={(intro3d) => setShow({ intro3d })}
               />
               <Switch
-                label="Mano translúcida"
+                label={instrumento === 'bass' ? 'Manos translúcidas' : 'Mano translúcida'}
                 checked={settings.show.mano3d === true}
                 onChange={(mano3d) => setShow({ mano3d })}
               />
@@ -372,14 +401,9 @@ export function SettingsPanel() {
                 value={guitarra.timbre}
                 onChange={(timbre) => useStudio.getState().setGuitarra({ timbre })}
               />
-              <Opciones
-                label="Afinación"
-                options={AFINACIONES_UI}
-                value={guitarra.afinacion}
-                onChange={(afinacion) => useStudio.getState().setGuitarra({ afinacion })}
-              />
             </>
           )}
+          <Afinaciones instrumento={instrumento === 'bass' ? 'bass' : 'guitar'} />
         </Seccion>
       )}
 
@@ -389,7 +413,7 @@ export function SettingsPanel() {
           titulo="Batería"
           resumen={lista(
             nombre(VISTAS_BATERIA, settings.show.drumView ?? 'carriles'),
-            bateria3d && nombre(LACAS, settings.show.lacaBateria ?? 'roja'),
+            bateria3d && nombre(KITS_UI, settings.show.kitBateria?.kit ?? 'rock'),
             bateria3d && nombre(CAMARAS_BATERIA, settings.show.camaraBateria ?? 'baterista'),
           )}
         >
@@ -410,12 +434,6 @@ export function SettingsPanel() {
           {bateria3d && (
             <>
               <Opciones
-                label="Color de los tambores"
-                options={LACAS}
-                value={settings.show.lacaBateria ?? 'roja'}
-                onChange={(lacaBateria) => setShow({ lacaBateria })}
-              />
-              <Opciones
                 label="Cámara de la batería"
                 titulo="Cámara"
                 options={CAMARAS_BATERIA}
@@ -429,6 +447,7 @@ export function SettingsPanel() {
               />
             </>
           )}
+          {bateria3d && <EditorBateria />}
           {/* Pedido 40: con qué se toca cada golpe (D derecha, I izquierda, P pie). */}
           <Switch
             label="Baquetas (R, L)"
@@ -856,7 +875,7 @@ export function SettingsPanel() {
         <p className="ui-secundario">
           {bateria3d
             ? 'En 3D la batería tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, elige otra vista.'
-            : 'En 3D la guitarra tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, apaga Guitarra en 3D.'}
+            : `En 3D ${instrumento === 'bass' ? 'el bajo' : 'la guitarra'} tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, apaga ${instrumento === 'bass' ? 'Bajo' : 'Guitarra'} en 3D.`}
         </p>
       )}
     </div>

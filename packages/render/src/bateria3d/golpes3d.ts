@@ -73,6 +73,21 @@ export function maza(golpes: readonly Golpe3D[], t: number): number {
   return Math.sin((k * Math.PI) / 2);
 }
 
+/** Bombos más seguidos que esto (s) ya no son de un solo pie. */
+const DOS_PIES = 0.2;
+
+/**
+ * Qué golpes de bombo hace el pie izquierdo (con doble pedal o dos bombos): los rápidos se alternan
+ * derecho, izquierdo, derecho; después de una pausa vuelve a empezar el derecho.
+ */
+export function pies(tiempos: readonly number[], dos: boolean): boolean[] {
+  let izquierdo = false;
+  return tiempos.map((t, i) => {
+    izquierdo = dos && i > 0 && t - tiempos[i - 1]! < DOS_PIES ? !izquierdo : false;
+    return izquierdo;
+  });
+}
+
 export interface LugarGolpe {
   /** Donde pega la punta. */
   punto: Vector3;
@@ -98,7 +113,7 @@ export function haciaLaMano(punto: Vector3, hombro: Vector3): Vector3 {
 export function moverBaqueta(
   golpes: readonly Golpe3D[],
   t: number,
-  lugar: (pieza: string) => LugarGolpe,
+  lugar: (pieza: string, golpe?: Golpe3D) => LugarGolpe,
   reposo: LugarGolpe,
 ): PoseBaqueta {
   const i = ultimo(golpes, t);
@@ -106,8 +121,8 @@ export function moverBaqueta(
   const b = golpes[i + 1];
   const ta = a?.t ?? (b ? Math.min(t, b.t) - ESPERA : t - ESPERA);
   const tb = b?.t ?? Math.max(t, ta) + ESPERA;
-  const de = a ? lugar(a.pieza) : reposo;
-  const a_ = b ? lugar(b.pieza) : reposo;
+  const de = a ? lugar(a.pieza, a) : reposo;
+  const a_ = b ? lugar(b.pieza, b) : reposo;
   const pausa = tb - ta;
   let k: number;
   if (pausa <= ESPERA) k = (t - ta) / Math.max(1e-4, pausa);

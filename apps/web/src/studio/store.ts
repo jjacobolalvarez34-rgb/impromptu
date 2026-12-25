@@ -1,5 +1,5 @@
 import { KEYBOARD_PRESETS, fitKeyboardRange } from '@impromptu/core';
-import type { Instrument, Take } from '@impromptu/core';
+import type { Afinacion, ConfigBateria, ConfigGuitarra, Instrument, Take } from '@impromptu/core';
 import type { HandSize } from '@impromptu/practice';
 import { autoAssign, hasNoHands } from './edit';
 import { DEFAULT_SETTINGS, instrumentoDe } from '@impromptu/render';
@@ -16,6 +16,31 @@ export type KeyboardMode = 'auto' | '61' | '76' | '88';
 /** Qué muestra el visualizador: la toma abierta o lo que se toca en vivo. */
 export type View = 'take' | 'live';
 
+export interface BateriaPropia {
+  id: string;
+  nombre: string;
+  kit: ConfigBateria;
+}
+
+export interface GuitarraPropia {
+  id: string;
+  nombre: string;
+  colores: ConfigGuitarra;
+}
+
+/** Agrega un diseño propio; con el mismo nombre reemplaza al anterior (así se corrige uno). */
+function conDiseno<T extends { id: string; nombre: string }>(
+  otros: readonly T[],
+  nombre: string,
+  porDefecto: string,
+  datos: Omit<T, 'id' | 'nombre'>,
+): T[] {
+  const limpio = nombre.trim() || `${porDefecto} ${otros.length + 1}`;
+  const previo = otros.find((x) => x.nombre === limpio);
+  const nuevo = { ...datos, id: previo?.id ?? crypto.randomUUID(), nombre: limpio } as T;
+  return previo ? otros.map((x) => (x === previo ? nuevo : x)) : [...otros, nuevo];
+}
+
 interface StudioState {
   take: Take | null;
   /**
@@ -24,10 +49,9 @@ interface StudioState {
    */
   instrumento: Instrument;
   setInstrumento: (instrumento: Instrument) => void;
-  /** Guitarra: sonido y afinación. */
+  /** Guitarra: sonido (la afinación va en `settings.show`, la necesitan la vista y el video). */
   guitarra: {
     timbre: 'nylon' | 'acero' | 'electrica';
-    afinacion: 'estandar' | 'drop-d' | 'medio-tono-abajo';
   };
   setGuitarra: (patch: Partial<StudioState['guitarra']>) => void;
   /** Batería: qué tan fácil se dispara el detector del micrófono (0,5 a 2). */
@@ -65,6 +89,14 @@ interface StudioState {
   estilosPropios: EstiloListo[];
   guardarEstilo: (nombre: string, visual: EstiloVisual) => void;
   borrarEstilo: (id: string) => void;
+  /** Baterías armadas y guardadas por el usuario. */
+  bateriasPropias: BateriaPropia[];
+  guardarBateria: (nombre: string, kit: ConfigBateria) => void;
+  borrarBateria: (id: string) => void;
+  /** Colores de guitarra guardados por el usuario. */
+  guitarrasPropias: GuitarraPropia[];
+  guardarGuitarra: (nombre: string, colores: ConfigGuitarra) => void;
+  borrarGuitarra: (id: string) => void;
   setAspect: (aspect: Aspect) => void;
   setKeyboard: (mode: KeyboardMode) => void;
   setView: (view: View) => void;
@@ -83,7 +115,7 @@ export const useStudio = create<StudioState>()(
       take: null,
       instrumento: 'piano',
       setInstrumento: (instrumento) => set({ instrumento }),
-      guitarra: { timbre: 'acero', afinacion: 'estandar' },
+      guitarra: { timbre: 'acero' },
       setGuitarra: (patch) => set({ guitarra: { ...get().guitarra, ...patch } }),
       sensibilidadBateria: 1,
       setSensibilidadBateria: (sensibilidadBateria) => set({ sensibilidadBateria }),
@@ -171,6 +203,20 @@ export const useStudio = create<StudioState>()(
       },
       borrarEstilo: (id) =>
         set({ estilosPropios: get().estilosPropios.filter((e) => e.id !== id) }),
+      bateriasPropias: [],
+      guardarBateria: (nombre, kit) =>
+        set({
+          bateriasPropias: conDiseno(get().bateriasPropias, nombre, 'Mi batería', { kit }),
+        }),
+      borrarBateria: (id) =>
+        set({ bateriasPropias: get().bateriasPropias.filter((b) => b.id !== id) }),
+      guitarrasPropias: [],
+      guardarGuitarra: (nombre, colores) =>
+        set({
+          guitarrasPropias: conDiseno(get().guitarrasPropias, nombre, 'Mi guitarra', { colores }),
+        }),
+      borrarGuitarra: (id) =>
+        set({ guitarrasPropias: get().guitarrasPropias.filter((g) => g.id !== id) }),
       setAspect: (aspect) => set({ aspect }),
       setKeyboard: (keyboard) => {
         const take = get().take;
@@ -209,7 +255,7 @@ export const useStudio = create<StudioState>()(
       // Los ajustes visuales se recuerdan entre sesiones (y los usa /en-vivo). La toma no:
       // las tomas viven en IndexedDB.
       name: 'impromptu-estudio',
-      version: 3,
+      version: 4,
       // v1 → v2 (2026-11-19): quien tenía los valores de antes sin tocar (estilo Brillante y
       // redondeo 55) pasa a las notas Cristal y a la curva más suave que pidió Jacobo.
       migrate: (persisted, version) => {
@@ -225,11 +271,19 @@ export const useStudio = create<StudioState>()(
           if (s.effects?.noteStyle === 'cristal' || s.effects?.noteStyle === 'glow')
             s.effects = { ...s.effects, noteStyle: 'vidrio' };
         }
+        // v3 → v4: la afinación pasó a los ajustes de la vista (antes solo la usaba la partitura).
+        const vieja = (saved.guitarra as { afinacion?: Afinacion } | undefined)?.afinacion;
+        if (version < 4 && saved.settings && vieja) {
+          const s = saved.settings;
+          s.show = { ...s.show, afinacion: vieja };
+        }
         return saved as StudioState;
       },
       partialize: (s) => ({
         settings: s.settings,
         estilosPropios: s.estilosPropios,
+        bateriasPropias: s.bateriasPropias,
+        guitarrasPropias: s.guitarrasPropias,
         aspect: s.aspect,
         keyboard: s.keyboard,
         handSize: s.handSize,

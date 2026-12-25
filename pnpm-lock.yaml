@@ -512,6 +512,9 @@ importers:
       '@impromptu/core':
         specifier: workspace:*
         version: link:../core
+      '@impromptu/practice':
+        specifier: workspace:*
+        version: link:../practice
       pixi.js:
         specifier: 'catalog:'
         version: 8.23.0

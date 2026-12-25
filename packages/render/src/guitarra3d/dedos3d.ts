@@ -1,4 +1,4 @@
-import { centroTraste } from './geometria';
+import { centroTraste, trasteX } from './geometria';
 import { tramoSlide } from './tecnicas3d';
 
 /**
@@ -40,6 +40,8 @@ export interface Pisada {
   tira?: boolean;
   /** Llega arrastrándose por la cuerda desde la nota anterior, sin levantarse. */
   desliza?: boolean;
+  /** Cuánto se corre del centro del traste para no chocar con otro dedo en el mismo (m). */
+  dx?: number;
 }
 
 /** Un lugar de la mano: el traste del índice y las cuerdas donde trabaja. */
@@ -52,6 +54,8 @@ export interface Posicion {
   /** Cuerda media de lo que se pisa (la mano se mete para alcanzar las graves). */
   cuerda: number;
   cejilla: boolean;
+  /** Dónde queda el centro de los nudillos para que ningún dedo tenga que abrirse de más (m). */
+  x: number;
   /** Llega arrastrando el dedo (slide): la mano va al paso de la nota. */
   desliza?: boolean;
 }
@@ -82,8 +86,20 @@ interface NotaGrupo {
   tira?: boolean;
 }
 
-/** Notas que empiezan juntas (s). */
+/** Notas que empiezan juntas (s) y lo que dura a lo sumo un rasgueo o un bajo con su acorde. */
 const JUNTAS = 0.035;
+const RASGUEO = 0.07;
+/** Lugar de cada nudillo a lo largo de la mano, desde su centro (m): medido en el modelo. */
+export const NUDILLOS = [-0.0263, -0.009, 0.0094, 0.0259] as const;
+/**
+ * Trastes entre el índice y el meñique. En el bajo los primeros son tan anchos que la mano cubre
+ * tres y no cuatro: índice, medio y meñique (la digitación 1-2-4 de siempre).
+ */
+export const tramoDe = (lugar: number, medida: number): 2 | 3 => (medida < 1 && lugar <= 5 ? 2 : 3);
+/** Lo que pesa la posición "un dedo por traste" frente a los dedos que pisan. */
+const PESO_LIBRE = 0.5;
+/** Escalón entre dos dedos que comparten traste (m), y cuánto del traste ocupa como mucho. */
+const ESCALON = 0.0105;
 /** Lo que un dedo necesita para pasar de una nota a otra (s): un mínimo y lo que pida cada cuerda. */
 const VUELO = 0.08;
 const VUELO_POR_CUERDA = 0.022;
@@ -100,11 +116,14 @@ export function planearMano(
   notas: readonly NotaMano[],
   acordes: readonly AcordeMano[] = [],
   mano: 'izquierda' | 'derecha' = 'izquierda',
+  /** Cuánto mide en la escena un metro de verdad (0,75 en el bajo). */
+  medida = 1,
 ): PlanMano {
+  const enTraste = (f: number) => centroTraste(f) / medida;
   const grupos = agrupar(notas, acordes, mano);
   const dedos: [Pisada[], Pisada[], Pisada[], Pisada[]] = [[], [], [], []];
   const posiciones: Posicion[] = [];
-  const lugares = elegirPosiciones(grupos, mano === 'derecha' ? 1 : 0);
+  const lugares = elegirPosiciones(grupos, mano === 'derecha' ? 1 : 0, medida);
   let previo: { cuerda: number; traste: number; dedo: Dedo } | null = null;
   grupos.forEach((g, i) => {
     let lugar = lugares[i]!;
@@ -118,15 +137,26 @@ export function planearMano(
       // El slide no cambia de dedo: la mano entera viaja con él.
       lugar = Math.max(1, sola.traste - (previo.dedo - 1));
       asignadas = [{ dedo: previo.dedo, notas: [sola] }];
-    } else asignadas = asignarDedos(g.notas, lugar);
+    } else asignadas = asignarDedos(g.notas, lugar, tramoDe(lugar, medida));
     const sigue = grupos[i + 1]?.start ?? Infinity;
+    const apoyos: { dedo: Dedo; x: number }[] = [];
     for (const { dedo, notas: suyas } of asignadas) {
       const graves = Math.max(...suyas.map((n) => n.cuerda));
       const agudas = Math.min(...suyas.map((n) => n.cuerda));
       const una = suyas.length === 1 ? suyas[0]! : null;
       const nota = una?.nota;
       const quieta = una?.antes !== undefined && (i === 0 || lugares[i - 1] === lugar);
+      // Dos o tres dedos en el mismo traste se escalonan: el de más arriba, hacia la cejuela.
+      const vecinos = asignadas.filter((o) => o.notas[0]!.traste === suyas[0]!.traste);
+      const ancho = (trasteX(suyas[0]!.traste) - trasteX(suyas[0]!.traste - 1)) / medida;
+      const orden = vecinos.findIndex((o) => o.dedo === dedo) - (vecinos.length - 1) / 2;
+      const dx =
+        agudas < graves
+          ? 0
+          : orden * Math.min(ESCALON, (0.62 * ancho) / Math.max(1, vecinos.length - 1));
+      apoyos.push({ dedo, x: enTraste(suyas[0]!.traste) + dx });
       const pisada: Pisada = {
+        ...(dx !== 0 ? { dx } : {}),
         ini: quieta ? Math.min(g.start, una.antes!) : g.start,
         fin: Math.max(...suyas.map((n) => Math.max(n.end, n.aguanta ?? 0))),
         cuerda: graves,
@@ -142,7 +172,9 @@ export function planearMano(
       if (una?.tecnica === 'bend')
         for (let d = dedo - 1; d >= Math.max(1, dedo - 2); d--) {
           const traste = una.traste - (dedo - d);
-          if (traste > 0) poner(dedos[d - 1]!, { ...pisada, traste });
+          if (traste <= 0) continue;
+          poner(dedos[d - 1]!, { ...pisada, traste });
+          apoyos.push({ dedo: d as Dedo, x: enTraste(traste) });
         }
     }
     previo = sola ? { cuerda: sola.cuerda, traste: sola.traste, dedo: asignadas[0]!.dedo } : previo;
@@ -150,7 +182,7 @@ export function planearMano(
     const cuerda = g.notas.reduce((a, n) => a + n.cuerda, 0) / g.notas.length;
     const viaje = de
       ? VIAJE +
-        Math.abs(centroTraste(lugar) - centroTraste(de.traste)) * VIAJE_POR_METRO +
+        Math.abs(enTraste(lugar) - enTraste(de.traste)) * VIAJE_POR_METRO +
         Math.abs(cuerda - de.cuerda) * VIAJE_POR_CUERDA
       : 0;
     const previa = grupos[i - 1];
@@ -166,9 +198,14 @@ export function planearMano(
       traste: lugar,
       cuerda,
       cejilla: asignadas.some((a) => a.notas.length > 1),
+      x: centroMano(
+        (enTraste(lugar) + enTraste(lugar + tramoDe(lugar, medida))) / 2,
+        mano === 'derecha' ? [] : apoyos,
+      ),
       ...(desliza ? { desliza: true } : {}),
     });
   });
+  if (mano === 'izquierda') asentarMano(posiciones);
   // Un dedo no está en dos lados: suelta a tiempo para llegar a su siguiente nota, y ninguno se
   // queda atrás cuando la mano cambia de posición.
   for (const lista of dedos)
@@ -196,6 +233,39 @@ export function planearMano(
       p.fin = Math.max(p.ini + 0.02, fin);
     });
   return { dedos, posiciones };
+}
+
+/**
+ * Dónde va el centro de la mano: donde los dedos que pisan quedan más derechos. Con la mano siempre
+ * centrada en cuatro trastes, un La menor abría el índice y el anular 45° hacia los lados.
+ */
+function centroMano(libre: number, apoyos: readonly { dedo: Dedo; x: number }[]): number {
+  const suma = apoyos.reduce((a, p) => a + p.x - NUDILLOS[p.dedo - 1]!, libre * PESO_LIBRE);
+  return suma / (apoyos.length + PESO_LIBRE);
+}
+
+/** Lo que tarda la mano en olvidar una postura de la misma posición (s). */
+const ASIENTO = 0.4;
+
+/**
+ * Dentro de una posición la mano se queda y son los dedos los que van y vienen: en un tapping, que
+ * alterna índice y meñique ocho veces por segundo, la mano entera se mecía con cada nota.
+ */
+function asentarMano(posiciones: Posicion[]): void {
+  const suyas = posiciones.map((p) => p.x);
+  posiciones.forEach((p, i) => {
+    let suma = suyas[i]!;
+    let peso = 1;
+    for (const paso of [-1, 1])
+      for (let k = i + paso; posiciones[k]?.traste === p.traste; k += paso) {
+        const lejos = Math.abs(posiciones[k]!.ini - p.ini);
+        if (lejos > ASIENTO * 3) break;
+        const w = Math.exp(-lejos / ASIENTO);
+        suma += suyas[k]! * w;
+        peso += w;
+      }
+    p.x = suma / peso;
+  });
 }
 
 /** Agrega una pisada; si ese dedo ya estaba ahí (ligados), sigue la misma sin levantarse. */
@@ -245,17 +315,22 @@ function agrupar(
   let k = 0;
   for (const n of orden) {
     while (k < acordes.length && acordes[k]!.end < n.start) k++;
-    const a = acordes[k];
-    if (a && n.start >= a.start - 0.01 && a.forma[n.cuerda - 1] === n.traste) {
+    // Al cambiar de acorde el anterior todavía suena: la nota puede ser ya del que sigue.
+    const a = [acordes[k + 1], acordes[k]].find(
+      (x) => x && n.start >= x.start - 0.01 && x.forma[n.cuerda - 1] === n.traste,
+    );
+    const u = grupos[grupos.length - 1];
+    if (a) {
       if (usados.has(a)) continue;
       usados.add(a);
-      grupos.push({
-        start: a.start,
-        end: a.end,
-        notas: a.forma.flatMap((f, c) =>
-          f !== null && f > 0 ? [{ cuerda: c + 1, traste: f, end: a.end }] : [],
-        ),
-      });
+      const forma: NotaGrupo[] = a.forma.flatMap((f, c) =>
+        f !== null && f > 0 ? [{ cuerda: c + 1, traste: f, end: a.end }] : [],
+      );
+      // El bajo que sonó un instante antes es parte de la misma postura.
+      if (u && a.start - u.start < RASGUEO && cabenJuntas([...u.notas, ...forma])) {
+        u.notas.push(...forma);
+        u.end = Math.max(u.end, a.end);
+      } else grupos.push({ start: a.start, end: a.end, notas: forma });
       continue;
     }
     const nueva = {
@@ -268,8 +343,13 @@ function agrupar(
       ...(n.aguanta !== undefined ? { aguanta: n.aguanta } : {}),
       ...(n.tira ? { tira: true } : {}),
     };
-    const u = grupos[grupos.length - 1];
-    if (u && n.start - u.start <= JUNTAS && u.notas.every((x) => x.cuerda !== n.cuerda)) {
+    const cerca = u ? n.start - u.start : Infinity;
+    if (
+      u &&
+      cerca < RASGUEO &&
+      (cerca <= JUNTAS || u.notas.length > 1) &&
+      cabenJuntas([...u.notas, nueva])
+    ) {
       u.notas.push(nueva);
       u.end = Math.max(u.end, n.end);
     } else grupos.push({ start: n.start, end: n.end, notas: [nueva] });
@@ -277,11 +357,20 @@ function agrupar(
   return grupos.sort((a, b) => a.start - b.start);
 }
 
+/** ¿Las puede pisar la mano a la vez? Una por cuerda y a lo sumo cuatro trastes. */
+function cabenJuntas(notas: readonly NotaGrupo[]): boolean {
+  const trastes = notas.map((n) => n.traste);
+  return (
+    new Set(notas.map((n) => n.cuerda)).size === notas.length &&
+    Math.max(...trastes) - Math.min(...trastes) <= 4
+  );
+}
+
 /**
  * Traste del índice en cada grupo: el camino con menos saltos y sin estirar los dedos (Viterbi).
  * `atras`: cuántos trastes detrás de la nota más baja prefiere quedarse el índice.
  */
-function elegirPosiciones(grupos: readonly Grupo[], atras: number): number[] {
+function elegirPosiciones(grupos: readonly Grupo[], atras: number, medida: number): number[] {
   const MAX = 20;
   const vias: number[][] = [];
   let costo = new Array<number>(MAX + 1).fill(0);
@@ -297,7 +386,7 @@ function elegirPosiciones(grupos: readonly Grupo[], atras: number): number[] {
     for (let p = 1; p <= MAX; p++) {
       const propio =
         (p > bajo ? 60 * (p - bajo) : 0.12 * (bajo - p)) +
-        5 * Math.max(0, alto - p - 3) +
+        5 * Math.max(0, alto - p - tramoDe(p, medida)) +
         (bend || atras > 0 ? 1.5 * Math.abs(p - ideal) : 0);
       for (let q = 1; q <= MAX; q++) {
         const salto = Math.abs(p - q);
@@ -326,6 +415,7 @@ function elegirPosiciones(grupos: readonly Grupo[], atras: number): number[] {
 export function asignarDedos<T extends { cuerda: number; traste: number }>(
   notas: readonly T[],
   lugar: number,
+  tramo: 2 | 3 = 3,
 ): { dedo: Dedo; notas: T[] }[] {
   const orden = [...notas].sort((a, b) => a.traste - b.traste || b.cuerda - a.cuerda);
   const bajo = orden[0]!.traste;
@@ -343,7 +433,8 @@ export function asignarDedos<T extends { cuerda: number; traste: number }>(
   let ultimo = 0;
   return bloques.map((b, i) => {
     const quedan = bloques.length - 1 - i;
-    const natural = b[0]!.traste - lugar + 1;
+    const pasos = b[0]!.traste - lugar;
+    const natural = tramo === 2 && pasos >= 2 ? 4 : pasos + 1;
     const dedo = Math.max(ultimo + 1, Math.min(natural, 4 - quedan), 1) as Dedo;
     ultimo = dedo;
     return { dedo: Math.min(4, dedo) as Dedo, notas: b };

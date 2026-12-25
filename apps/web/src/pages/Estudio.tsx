@@ -106,6 +106,11 @@ export function Estudio() {
   const take = useStudio((s) => s.take);
   // Instrumento de la hoja: el de la pieza abierta o, sin pieza, el elegido.
   const instrumentoHoja = useStudio((s) => (s.take ? instrumentoDe(s.take) : s.instrumento));
+  const en3d = useStudio(
+    ({ settings: { show }, instrumento }) =>
+      (instrumento === 'drums' && show.drumView === '3d') ||
+      ((instrumento === 'guitar' || instrumento === 'bass') && show.vista3d === true),
+  );
   const [tab, setTab] = useState<'estudio' | 'tutorial' | 'partitura'>('estudio');
   // El tutorial (modo espera, mano que se practica) solo está activo en su pestaña.
   useEffect(() => {
@@ -580,7 +585,7 @@ export function Estudio() {
               </div>
             )}
             {!take && view !== 'live' && (
-              <div className={styles.vacio}>
+              <div className={styles.vacio} data-en3d={en3d}>
                 <p>Abre un MIDI o arrástralo aquí para verlo caer.</p>
               </div>
             )}

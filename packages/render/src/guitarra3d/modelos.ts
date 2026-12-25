@@ -1,16 +1,22 @@
+import type { PinturaModelo } from './pintura';
+
 /**
  * Las guitarras 3D a elegir (P25, decidido por Jacobo el 2026-12-20: las tres). Modelos de
  * Sketchfab con licencia CC-BY 4.0 verificada en su license.txt; el crédito va en "Acerca de".
  * Se sirven desde `modelos3d/<id>/scene.gltf` y se bajan solo al elegirlos.
  */
 export interface ModeloGuitarra {
-  id: 'renend' | 'kastorides' | 'logan';
+  id: 'renend' | 'kastorides' | 'logan' | 'bajo';
   nombre: string;
   autor: string;
   /** Piezas del modelo que no se muestran (la negra trae también una versión gastada). */
   ocultar?: readonly string[];
   /** El modelo viene sin colores (todo gris): se pinta por la forma de cada pieza. */
   pintar?: { cuerpo: number };
+  /** Hecho por nosotros en Blender: cada pieza trae el nombre de su material. */
+  porNombre?: true;
+  /** Cómo es su textura, para poder pintarlo de otros colores (`pintura.ts`). */
+  pintura?: PinturaModelo;
   /** 1 o -1: la cara de adelante, cuando la regla automática se equivoca con el modelo. */
   frente?: 1 | -1;
   /** Traste donde el mástil se une al cuerpo (16 en estilo Stratocaster; más en las superstrat). */
@@ -40,6 +46,7 @@ export const MODELOS_GUITARRA: readonly ModeloGuitarra[] = [
     nombre: 'Negra clásica',
     autor: 'Renend Studio',
     ocultar: ['SM_Gitar_Cizikli'],
+    pintura: { mastil: 0.11, diapason: 0.11, dibujo: false },
     frente: -1,
     marcas: 0xe8e2d4,
     sinCejuela: true,
@@ -51,6 +58,7 @@ export const MODELOS_GUITARRA: readonly ModeloGuitarra[] = [
     id: 'kastorides',
     nombre: 'Azul',
     autor: 'Kastorides',
+    pintura: { mastil: 0.25, diapason: 0.02, dibujo: true },
     frente: -1,
     largo: 0.99,
     cejuela: 0.24,
@@ -68,6 +76,26 @@ export const MODELOS_GUITARRA: readonly ModeloGuitarra[] = [
     cejuela: 0.22,
   },
 ];
+
+/**
+ * El bajo: modelo propio (`scripts/guitarras3d/bajo.py`). No se elige; sale solo cuando la pieza es
+ * de bajo.
+ */
+export const MODELO_BAJO: ModeloGuitarra = {
+  id: 'bajo',
+  nombre: 'Bajo',
+  autor: 'Impromptu',
+  pintar: { cuerpo: 0xc4610c },
+  porNombre: true,
+  largo: 1.12,
+  cejuela: 0.2,
+};
+
+/**
+ * Cuánto mide en la escena un metro de verdad. El mástil de la escena siempre va de 0 a 0,648 m: el
+ * bajo, que mide 0,864 m, se ve a tres cuartos y su mano también.
+ */
+export const medidaDe = (cuerdas: number): number => (cuerdas === 4 ? 0.75 : 1);
 
 /** Mano realista para la mano translúcida (CC-BY-SA 4.0, Elena FF). */
 export const MODELO_MANO = { id: 'mano', autor: 'Elena FF' } as const;

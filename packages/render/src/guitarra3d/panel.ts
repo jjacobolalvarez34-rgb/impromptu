@@ -1,3 +1,4 @@
+import { nombresCuerdas } from '@impromptu/core';
 import type { AcordeGuitarra, Tecnica } from '@impromptu/core';
 import { COLOR_CUERDA } from '../instrumentos';
 import { nombreTecnica } from './tecnicas3d';
@@ -426,6 +427,14 @@ export class PanelAcordes {
       anteriorEn.set(n.cuerda, n);
     }
     ctx.globalAlpha = 1;
+    // A la izquierda, cómo está afinada cada cuerda (como al empezar una tablatura impresa).
+    const margen = letra * 1.15;
+    ctx.fillStyle = 'rgb(20,16,24)';
+    ctx.fillRect(c.x, yDe(1) - paso * 0.5, margen, paso * cuerdas);
+    nombresCuerdas(this.datos.afinacion).forEach((nombre, i) => {
+      ctx.fillStyle = COLOR_CUERDA[i] ?? CLARO;
+      this.texto(nombre, c.x + margen * 0.45, yDe(i + 1), letra * 0.72, margen * 0.8, 600);
+    });
     if (hayGolpes)
       for (const g of golpes) {
         if (g.time < t - atras - 0.2) continue;

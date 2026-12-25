@@ -7,7 +7,7 @@ import { engine, useAudio } from './audio';
 import { audioOffset, useOwnAudio } from './ownAudio';
 import { useVideo, videoOffset } from './video';
 import { ExportPreview } from './ExportPreview';
-import { opcionesVideo3D, opcionesVideoBateria } from './video3d';
+import { BASE_MODELOS, opcionesVideo3D, opcionesVideoBateria } from './video3d';
 import { useStudio } from './store';
 import {
   actualizarTrabajo,
@@ -134,6 +134,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
       const guitarra3d = opcionesVideo3D(settings, useStudio.getState().instrumento);
       const bateria3d = opcionesVideoBateria(settings, useStudio.getState().instrumento);
       const result = await exportVideo({
+        baseModelos: BASE_MODELOS,
         guitarra3d,
         bateria3d,
         take: { ...take, duration },
@@ -218,7 +219,9 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
         Exportar video
       </h2>
       <p className="ui-secundario">{take?.title ?? 'Abre una pieza o una toma primero.'}</p>
-      {open && state.step !== 'done' && <ExportPreview aspect={aspect} />}
+      {open && state.step !== 'done' && (
+        <ExportPreview aspect={aspect} quieta={state.step === 'working'} />
+      )}
 
       {state.step === 'form' && (
         <div className={styles.campos}>

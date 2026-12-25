@@ -6,6 +6,7 @@ import com.mamutherd.impromptu.audio.Sintes
 import com.mamutherd.impromptu.datos.Nota
 import com.mamutherd.impromptu.instrumentos.Bateria
 import com.mamutherd.impromptu.instrumentos.Guitarra
+import com.mamutherd.impromptu.instrumentos.Instrumento
 import com.mamutherd.impromptu.transcribir.BasicPitch
 import com.mamutherd.impromptu.transcribir.DetectorBateria
 import org.junit.Assert.assertEquals
@@ -35,7 +36,29 @@ class InstrumentosTest {
     }
 
     @Test
+    fun cadaAfinacionDaLaNotaQueSuena() {
+        for (instrumento in listOf(Instrumento.Guitarra, Instrumento.Bajo)) {
+            for ((_, clave) in Guitarra.nombresDe(instrumento)) {
+                val cuerdas = Guitarra.afinacion(instrumento, clave)
+                val notas = cuerdas.mapIndexed { i, p -> Nota(p + 3, i * 0.5, i * 0.5 + 0.4, 90) }
+                for (n in Guitarra.asignar(notas, cuerdas)) assertEquals(clave, n.tecla, cuerdas[n.cuerda!! - 1] + n.traste!!)
+            }
+        }
+        assertEquals(8, Guitarra.nombresDe(Instrumento.Guitarra).size)
+        assertEquals(4, Guitarra.nombresDe(Instrumento.Bajo).size)
+    }
+
+    @Test
+    fun cambiarDeAfinacionCorrigeElTrasteGuardado() {
+        // Mi grave al aire en estándar; en Drop D esa misma nota es el traste 2 de la sexta.
+        val mi = Nota(40, 0.0, 0.5, 90).copy(cuerda = 6, traste = 0)
+        val r = Guitarra.asignar(listOf(mi), Guitarra.afinacion(Instrumento.Guitarra, "drop-d")).single()
+        assertEquals(6 to 2, r.cuerda to r.traste)
+    }
+
+    @Test
     fun carrilesDeLaBateria() {
+        assertEquals("ride", Bateria.PIEZAS[Bateria.carril(56)].id)
         assertEquals("bombo", Bateria.PIEZAS[Bateria.carril(36)].id)
         assertEquals("hihat", Bateria.PIEZAS[Bateria.carril(46)].id)
         assertEquals(-1, Bateria.carril(60))

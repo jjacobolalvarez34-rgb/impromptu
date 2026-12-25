@@ -176,6 +176,11 @@
   padding: var(--e-4);
 }
 
+/* Con un instrumento 3D en pantalla, el aviso baja para no taparlo. */
+.vacio[data-en3d='true'] {
+  align-items: end;
+}
+
 .colores {
   display: grid;
   gap: var(--e-2);

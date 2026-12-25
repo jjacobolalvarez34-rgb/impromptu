@@ -94,7 +94,7 @@ fun GrabarPantalla(nav: Navegador) {
         val (grabadas, pedalesGrabados) = g.terminar()
         if (grabadas.isEmpty()) return
         // Guitarra y bajo: cada nota con cuerda y traste; sin pedal fuera del piano.
-        val notas = if (instrumento.cuerdas) com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(Guitarra.asignar(grabadas, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionGuitarra))) else grabadas
+        val notas = if (instrumento.cuerdas) com.mamutherd.impromptu.instrumentos.Tecnicas.marcar(Guitarra.asignar(grabadas, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionDe(instrumento)))) else grabadas
         val pedales = if (instrumento == Instrumento.Piano) pedalesGrabados else emptyList()
         val p = Impromptu.piezas.nueva(Impromptu.piezas.siguienteTitulo("Grabación"), Origen.Teclado, notas, pedales, instrumento.clave)
         Impromptu.piezas.guardar(p)
@@ -197,7 +197,7 @@ private fun HojaEnVivo(grabacion: Grabacion?, instrumento: Instrumento, modifier
             val sonando = g != null
             val vistas = (g?.vista ?: emptyList()).map { if (it.fin < 0) it.copy(fin = maxOf(ahora, it.inicio + 0.05)) else it }
             val notas = if (instrumento.cuerdas && vistas.isNotEmpty()) {
-                Guitarra.asignar(vistas.sortedBy { it.inicio }, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionGuitarra))
+                Guitarra.asignar(vistas.sortedBy { it.inicio }, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionDe(instrumento)))
             } else vistas.sortedBy { it.inicio }
             val p = Pieza("en-vivo", if (g != null) "Grabando" else "", 0L, Origen.Teclado, notas, emptyList(), instrumento.clave)
             val json = JSONObject.quote(p.aJsonWeb().toString())

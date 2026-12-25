@@ -2,6 +2,9 @@ import type { OpcionesVideo3D, OpcionesVideoBateria } from '@impromptu/export';
 import type { Instrument } from '@impromptu/core';
 import type { VisualSettings } from '@impromptu/render';
 
+/** Carpeta de los modelos 3D (guitarras y mano). */
+export const BASE_MODELOS = `${import.meta.env.BASE_URL}modelos3d/`;
+
 /**
  * Pedido 63: si el estudio muestra la guitarra o el bajo en 3D, el video (y su vista previa)
  * salen igual, con la misma guitarra, cámara, intro, mano y neón. Si no, null: el visualizador.
@@ -15,13 +18,16 @@ export function opcionesVideo3D(
   const modelo = show.modelo3d ?? 'renend';
   return {
     modelo: modelo === 'provisional' ? null : modelo,
-    base: `${import.meta.env.BASE_URL}modelos3d/`,
+    base: BASE_MODELOS,
     camara: show.camara3d ?? 'baja',
     intro: show.intro3d !== false,
     mano: show.mano3d === true,
     neon: show.neon3d !== false,
     rasgueos: show.strums !== false,
     panel: show.panel3d !== false,
+    colores: (instrumento === 'bass' ? show.bajo3d : show.guitarra3d) ?? {},
+    ...(show.afinacion ? { afinacion: show.afinacion } : {}),
+    ...(show.afinacionBajo ? { afinacionBajo: show.afinacionBajo } : {}),
   };
 }
 
@@ -39,6 +45,7 @@ export function opcionesVideoBateria(
   return {
     camara: show.camaraBateria ?? 'baterista',
     laca: show.lacaBateria ?? 'roja',
+    kit: show.kitBateria ?? {},
     intro: show.intro3d !== false,
     baquetas: show.sticking !== false,
   };

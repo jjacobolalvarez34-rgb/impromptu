@@ -30,6 +30,9 @@ import com.mamutherd.impromptu.BuildConfig
 import com.mamutherd.impromptu.Impromptu
 import com.mamutherd.impromptu.Navegador
 import com.mamutherd.impromptu.Pantalla
+import com.mamutherd.impromptu.datos.Actualizador
+import com.mamutherd.impromptu.instrumentos.Guitarra
+import com.mamutherd.impromptu.instrumentos.Instrumento
 import com.mamutherd.impromptu.ui.Chip
 import com.mamutherd.impromptu.ui.Etiqueta
 import com.mamutherd.impromptu.ui.Lcd
@@ -43,6 +46,7 @@ fun AjustesPantalla(nav: Navegador) {
     var sustain by remember { mutableDoubleStateOf(prefs.getFloat("panelSustain", 0f).toDouble()) }
     var timbre by remember { mutableStateOf(Sintes.Timbre.entries.firstOrNull { it.name == prefs.getString("timbre", "Acero") } ?: Sintes.Timbre.Acero) }
     var afinacion by remember { mutableStateOf(prefs.getString("afinacion", "estandar") ?: "estandar") }
+    var afinacionBajo by remember { mutableStateOf(prefs.getString("afinacionBajo", "bajo") ?: "bajo") }
     var sensibilidad by remember { mutableDoubleStateOf(prefs.getFloat("sensibilidadBateria", 1f).toDouble()) }
     var vistaBateria by remember { mutableStateOf(prefs.getString("vistaBateria", "carriles") ?: "carriles") }
     var rasgueo by remember { mutableStateOf(prefs.getBoolean("rasgueo", true)) }
@@ -119,13 +123,23 @@ fun AjustesPantalla(nav: Navegador) {
                         })
                     }
                 }
-                Etiqueta("Afinación", Modifier.padding(top = 12.dp, bottom = 6.dp))
+                Etiqueta("Afinación de la guitarra", Modifier.padding(top = 12.dp, bottom = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((texto, a) in listOf("Estándar" to "estandar", "Drop D" to "drop-d", "Medio tono abajo" to "medio-tono-abajo")) {
+                    for ((texto, a) in Guitarra.nombresDe(Instrumento.Guitarra)) {
                         Chip(texto, afinacion == a, {
                             afinacion = a
                             prefs.edit().putString("afinacion", a).apply()
                             Impromptu.conversiones.afinacionGuitarra = a
+                        })
+                    }
+                }
+                Etiqueta("Afinación del bajo", Modifier.padding(top = 12.dp, bottom = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((texto, a) in Guitarra.nombresDe(Instrumento.Bajo)) {
+                        Chip(texto, afinacionBajo == a, {
+                            afinacionBajo = a
+                            prefs.edit().putString("afinacionBajo", a).apply()
+                            Impromptu.conversiones.afinacionBajo = a
                         })
                     }
                 }
@@ -169,6 +183,11 @@ fun AjustesPantalla(nav: Navegador) {
                     style = Tipos.Texto,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                Tecla("Buscar actualizaciones", { Actualizador.buscarAMano(BuildConfig.VERSION_NAME, Impromptu.alcance) }, Modifier.padding(top = 12.dp))
+                val hay = Actualizador.nueva
+                (if (hay != null) "Impromptu ${hay.version} ya está disponible: actualízala desde el inicio." else Actualizador.respuesta)?.let {
+                    Text(it, style = Tipos.Secundario, modifier = Modifier.padding(top = 6.dp))
+                }
                 Text("Contacto: mamutherdoficial@gmail.com", style = Tipos.Secundario, modifier = Modifier.padding(top = 6.dp))
                 Etiqueta("Créditos", Modifier.padding(top = 16.dp, bottom = 6.dp))
                 Text(

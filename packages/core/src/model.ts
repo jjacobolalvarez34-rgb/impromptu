@@ -4,6 +4,9 @@
  * Cambiarlo requiere un ADR en docs/DECISIONES.md (ver ADR-003).
  */
 
+import type { ConfigBateria } from './drums';
+import type { Afinacion, ConfigGuitarra } from './guitar';
+
 export type Seconds = number;
 export type Hand = 'L' | 'R';
 export type Finger = 1 | 2 | 3 | 4 | 5;
@@ -120,6 +123,8 @@ export interface VisualProject {
     /** Batería 3D: desde dónde se mira y de qué color son los tambores. */
     camaraBateria?: 'baterista' | 'publico' | 'arriba';
     lacaBateria?: 'negra' | 'roja' | 'azul' | 'ambar';
+    /** Batería 3D: kit, bombos, piezas quitadas, puestas y movidas (sin valor: la de rock). */
+    kitBateria?: ConfigBateria;
     strums?: boolean; // fase 11: flechas de rasgueo en la guitarra (encendidas si falta)
     sticking?: boolean; // pedido 40: con qué se toca cada golpe de batería (D, I, P)
     perspectiva?: boolean;
@@ -130,10 +135,19 @@ export interface VisualProject {
     intro3d?: boolean;
     /** La mano translúcida que pisa los trastes (como Whammy; apagada si falta). */
     mano3d?: boolean;
+    /** Piano: las manos del pianista tocando sobre el teclado (visualizador). */
+    manosPiano?: boolean;
     /** Guitarra 3D: borde de neón en el contorno del cuerpo (por defecto sí). */
     neon3d?: boolean;
     /** Guitarra 3D: el acorde y la tablatura al lado, o abajo en vertical (por defecto sí). */
     panel3d?: boolean;
+    /** Colores de la guitarra 3D (sin valor: los del modelo). */
+    guitarra3d?: ConfigGuitarra;
+    /** Lo mismo para el bajo, que tiene su propio modelo. */
+    bajo3d?: ConfigGuitarra;
+    /** Afinación de la guitarra y del bajo (sin valor: la normal). */
+    afinacion?: Afinacion;
+    afinacionBajo?: Afinacion;
     /** P25: qué guitarra 3D (sin valor: la negra clásica). */
     modelo3d?: 'provisional' | 'renend' | 'kastorides' | 'logan'; // pedido 63: guitarra y bajo con la zona de notas en perspectiva (encendida si falta)
   };

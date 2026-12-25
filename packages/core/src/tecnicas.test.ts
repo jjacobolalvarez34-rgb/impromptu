@@ -24,7 +24,13 @@ const n = (
 describe('técnicas de guitarra (pedido 56)', () => {
   it('después de un tapping se baja con pull-off, no con slide', () => {
     const n = (start: number, fret: number, tecnica?: 'tap') => ({
-      ...createNoteEvent({ pitch: 59 + fret, start, end: start + 0.2, velocity: 80 }),
+      ...createNoteEvent({
+        pitch: 59 + fret,
+        start,
+        end: start + 0.2,
+        velocity: 80,
+        origin: 'midi-file',
+      }),
       string: 2,
       fret,
       ...(tecnica ? { tecnica } : {}),
@@ -38,6 +44,11 @@ describe('técnicas de guitarra (pedido 56)', () => {
     expect(a!.tecnica).toBe('bend');
     const [b] = conTecnicas([n(0, 1, 2, 7, { bend: 0.3 })]);
     expect(b!.tecnica).toBeUndefined();
+  });
+
+  it('hacia la cuerda al aire o desde ella no hay slide', () => {
+    expect(conTecnicas([n(0, 0.3, 1, 4), n(0.3, 0.6, 1, 0)])[1]!.tecnica).toBeUndefined();
+    expect(conTecnicas([n(0, 0.3, 1, 0), n(0.3, 0.6, 1, 4)])[1]!.tecnica).toBeUndefined();
   });
 
   it('slide: dos notas ligadas en la misma cuerda que se deslizan', () => {

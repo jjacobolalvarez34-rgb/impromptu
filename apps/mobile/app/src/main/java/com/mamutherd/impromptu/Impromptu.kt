@@ -139,6 +139,7 @@ object Impromptu {
         val ajustes = app.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
         instrumento = Instrumento.deClave(ajustes.getString("instrumento", "piano"))
         conversiones.afinacionGuitarra = ajustes.getString("afinacion", "estandar") ?: "estandar"
+        conversiones.afinacionBajo = ajustes.getString("afinacionBajo", "bajo") ?: "bajo"
         conversiones.sensibilidadBateria = 2 - ajustes.getFloat("sensibilidadBateria", 1f).toDouble()
         conversiones.separar = ajustes.getBoolean("separar", true)
         cargarBateria()

@@ -58,7 +58,7 @@ export function ponerNeon(raiz: Object3D, guitarra: Object3D, neon: Neon): void 
   const mallas: Mesh[] = [];
   raiz.traverse((o) => {
     const m = o as Mesh;
-    if (!m.isMesh || !m.visible || m.userData.neon) return;
+    if (!m.isMesh || !m.visible || m.userData.neon || m.userData.sinNeon) return;
     const caja = new Box3().setFromObject(m).applyMatrix4(raizInv);
     const tam = caja.getSize(new Vector3());
     // Solo lo ancho como el cuerpo: cuerdas, trastes y clavijas no.

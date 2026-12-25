@@ -1,0 +1,1 @@
+export { ManosPiano } from './vista';

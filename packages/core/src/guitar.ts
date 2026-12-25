@@ -12,11 +12,58 @@ export const AFINACIONES = {
   estandar: [64, 59, 55, 50, 45, 40],
   'drop-d': [64, 59, 55, 50, 45, 38],
   'medio-tono-abajo': [63, 58, 54, 49, 44, 39],
+  'tono-abajo': [62, 57, 53, 48, 43, 38],
+  'drop-c': [62, 57, 53, 48, 43, 36],
+  dadgad: [62, 57, 55, 50, 45, 38],
+  'sol-abierto': [62, 59, 55, 50, 43, 38],
+  're-abierto': [62, 57, 54, 50, 45, 38],
   /** Bajo de 4 cuerdas. */
   bajo: [43, 38, 33, 28],
+  'bajo-drop-d': [43, 38, 33, 26],
+  'bajo-medio-tono-abajo': [42, 37, 32, 27],
+  'bajo-tono-abajo': [41, 36, 31, 26],
 } as const satisfies Record<string, readonly number[]>;
 
 export type Afinacion = keyof typeof AFINACIONES;
+
+/** Las afinaciones que se pueden elegir en cada instrumento; la primera es la normal. */
+export const AFINACIONES_DE: Readonly<
+  Record<'guitar' | 'bass', readonly { value: Afinacion; label: string }[]>
+> = {
+  guitar: [
+    { value: 'estandar', label: 'Estándar' },
+    { value: 'drop-d', label: 'Drop D' },
+    { value: 'medio-tono-abajo', label: 'Medio tono abajo' },
+    { value: 'tono-abajo', label: 'Un tono abajo' },
+    { value: 'drop-c', label: 'Drop C' },
+    { value: 'dadgad', label: 'DADGAD' },
+    { value: 'sol-abierto', label: 'Sol abierto' },
+    { value: 're-abierto', label: 'Re abierto' },
+  ],
+  bass: [
+    { value: 'bajo', label: 'Estándar' },
+    { value: 'bajo-drop-d', label: 'Drop D' },
+    { value: 'bajo-medio-tono-abajo', label: 'Medio tono abajo' },
+    { value: 'bajo-tono-abajo', label: 'Un tono abajo' },
+  ],
+};
+
+/** Las cuerdas al aire del instrumento con la afinación elegida (o la normal si no le sirve). */
+export function afinacionDe(
+  instrumento: 'guitar' | 'bass',
+  elegida?: Afinacion | null,
+): readonly number[] {
+  const opciones = AFINACIONES_DE[instrumento];
+  const una = opciones.find((o) => o.value === elegida) ?? opciones[0]!;
+  return AFINACIONES[una.value];
+}
+
+const LETRAS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+/** El nombre de cada cuerda al aire, de la 1 (aguda) a la última. */
+export function nombresCuerdas(afinacion: readonly number[]): string[] {
+  return afinacion.map((p) => LETRAS[p % 12]!);
+}
 
 export const TRASTES = 22;
 
@@ -119,21 +166,41 @@ function manosPara(f: Forma): number[] {
 }
 
 /**
+ * Una cuerda y un traste guardados con otra afinación ya no dan esa nota: se queda en su cuerda con
+ * el traste que le toca ahora o, si no cabe, se vuelve a buscar.
+ */
+function reafinar(n: NoteEvent, afinacion: readonly number[]): NoteEvent {
+  if (n.string === undefined || n.fret === undefined) return n;
+  const fret = n.pitch - (afinacion[n.string - 1] ?? NaN);
+  if (fret === n.fret) return n;
+  if (fret >= 0 && fret <= TRASTES) return { ...n, fret };
+  const suelta = { ...n };
+  delete suelta.string;
+  delete suelta.fret;
+  return suelta;
+}
+
+/**
  * Asigna cuerda y traste a cada nota (devuelve notas nuevas; las que ya tenían cuerda y traste
  * puestos a mano se respetan). Programación dinámica sobre los acordes con la mano como estado:
  * moverse dentro de los 4 trastes que cubre la mano no cuesta; cambiar de posición sí.
  */
 export function asignarTrastes(
-  notas: readonly NoteEvent[],
+  originales: readonly NoteEvent[],
   afinacion: readonly number[] = AFINACIONES.estandar,
 ): NoteEvent[] {
+  const notas = originales.map((n) => reafinar(n, afinacion));
+  const movidas = new Set(notas.filter((n, i) => n !== originales[i]).map((n) => n.id));
   const grupos = agrupar(notas);
   if (grupos.length === 0) return [];
   const candidatos = grupos.map((g): Forma[] => {
     const fijas = g.every((n) => n.string !== undefined && n.fret !== undefined);
     if (fijas) {
       const pos = g.map((n) => ({ string: n.string!, fret: n.fret! }));
-      return [{ pos, costo: 0, pisados: pos.filter((p) => p.fret > 0).map((p) => p.fret) }];
+      const pisados = pos.filter((p) => p.fret > 0).map((p) => p.fret);
+      // Un acorde que al cambiar de afinación quedó más abierto que la mano se busca de nuevo.
+      const cabe = pisados.length < 2 || Math.max(...pisados) - Math.min(...pisados) <= ALCANCE + 1;
+      if (cabe || !g.some((n) => movidas.has(n.id))) return [{ pos, costo: 0, pisados }];
     }
     return formas(g, afinacion);
   });
@@ -187,4 +254,16 @@ export function asignarTrastes(
     const p = porId.get(n.id);
     return p ? { ...n, string: p.string, fret: p.fret } : n;
   });
+}
+
+/** Guitarra 3D a gusto (Jacobo, 2026-12-25). Todo opcional: sin valor, como viene el modelo. */
+export interface ConfigGuitarra {
+  /** Colores "#rrggbb". */
+  cuerpo?: string;
+  golpeador?: string;
+  mastil?: string;
+  diapason?: string;
+  herrajes?: 'cromo' | 'dorado' | 'negro';
+  /** El cristal de la mano que toca. */
+  mano?: string;
 }

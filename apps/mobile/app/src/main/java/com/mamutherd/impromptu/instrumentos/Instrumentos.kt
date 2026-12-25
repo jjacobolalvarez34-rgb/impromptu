@@ -32,11 +32,45 @@ object Guitarra {
 
     data class Posicion(val cuerda: Int, val traste: Int)
 
-    fun afinacion(instrumento: Instrumento, nombre: String = "estandar") = when {
-        instrumento == Instrumento.Bajo -> BAJO
-        nombre == "drop-d" -> DROP_D
-        nombre == "medio-tono-abajo" -> MEDIO_TONO
-        else -> ESTANDAR
+    /** Las mismas afinaciones de la web (AFINACIONES en guitar.ts), con el nombre que se muestra. */
+    private val GUITARRAS = linkedMapOf(
+        "estandar" to ("Estándar" to ESTANDAR),
+        "drop-d" to ("Drop D" to DROP_D),
+        "medio-tono-abajo" to ("Medio tono abajo" to MEDIO_TONO),
+        "tono-abajo" to ("Un tono abajo" to intArrayOf(62, 57, 53, 48, 43, 38)),
+        "drop-c" to ("Drop C" to intArrayOf(62, 57, 53, 48, 43, 36)),
+        "dadgad" to ("DADGAD" to intArrayOf(62, 57, 55, 50, 45, 38)),
+        "sol-abierto" to ("Sol abierto" to intArrayOf(62, 59, 55, 50, 43, 38)),
+        "re-abierto" to ("Re abierto" to intArrayOf(62, 57, 54, 50, 45, 38)),
+    )
+    private val BAJOS = linkedMapOf(
+        "bajo" to ("Estándar" to BAJO),
+        "bajo-drop-d" to ("Drop D" to intArrayOf(43, 38, 33, 26)),
+        "bajo-medio-tono-abajo" to ("Medio tono abajo" to intArrayOf(42, 37, 32, 27)),
+        "bajo-tono-abajo" to ("Un tono abajo" to intArrayOf(41, 36, 31, 26)),
+    )
+
+    /** Nombre visible y clave de cada afinación que se puede elegir. */
+    fun nombresDe(instrumento: Instrumento): List<Pair<String, String>> =
+        (if (instrumento == Instrumento.Bajo) BAJOS else GUITARRAS).map { (clave, v) -> v.first to clave }
+
+    fun afinacion(instrumento: Instrumento, nombre: String? = null): IntArray =
+        if (instrumento == Instrumento.Bajo) (BAJOS[nombre] ?: BAJOS.getValue("bajo")).second
+        else (GUITARRAS[nombre] ?: GUITARRAS.getValue("estandar")).second
+
+    /**
+     * Cuerda y traste guardados con otra afinación ya no dan esa nota: se queda en su cuerda con el
+     * traste que le toca ahora o, si no cabe, se vuelve a buscar (igual que en la web).
+     */
+    private fun reafinar(n: Nota, afinacion: IntArray): Nota {
+        val cuerda = n.cuerda ?: return n
+        if (n.traste == null) return n
+        val traste = afinacion.getOrNull(cuerda - 1)?.let { n.tecla - it }
+        return when {
+            traste == n.traste -> n
+            traste != null && traste in 0..TRASTES -> n.copy(traste = traste)
+            else -> n.copy(cuerda = null, traste = null)
+        }
     }
 
     fun posiciones(tecla: Int, afinacion: IntArray = ESTANDAR): List<Posicion> =
@@ -103,8 +137,9 @@ object Guitarra {
     }
 
     /** Devuelve las notas con cuerda y traste (las que ya los tenían se respetan). */
-    fun asignar(notas: List<Nota>, afinacion: IntArray = ESTANDAR): List<Nota> {
-        if (notas.isEmpty()) return notas
+    fun asignar(originales: List<Nota>, afinacion: IntArray = ESTANDAR): List<Nota> {
+        if (originales.isEmpty()) return originales
+        val notas = originales.map { reafinar(it, afinacion) }
         val grupos = agrupar(notas)
         val candidatos = grupos.map { g ->
             val ns = g.map { notas[it] }
@@ -165,7 +200,7 @@ object Bateria {
         Pieza("tom-medio", "Tom medio", 47, intArrayOf(45), 0xFF6FA8FF),
         Pieza("tom-agudo", "Tom agudo", 50, intArrayOf(48), 0xFF7FD1B9),
         Pieza("hihat", "Hi-hat", 42, intArrayOf(46), 0xFFFFD27A),
-        Pieza("ride", "Ride", 51, intArrayOf(53, 59), 0xFFF2C14E),
+        Pieza("ride", "Ride", 51, intArrayOf(53, 56, 59), 0xFFF2C14E),
         Pieza("crash", "Crash", 49, intArrayOf(52, 55, 57), 0xFFFF6B3D),
     )
     const val HIHAT_ABIERTO = 46

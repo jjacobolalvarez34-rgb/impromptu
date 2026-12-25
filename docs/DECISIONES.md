@@ -267,6 +267,22 @@ Formato: contexto → decisión → consecuencias. Para agregar una, copia la pl
   - El plan gratis de Supabase manda pocos correos por hora con su servidor de correo; para abrirlo al público hay que poner un SMTP propio (P26).
   - Si el proyecto pasa una semana sin uso, Supabase lo pausa en el plan gratis.
 
+### ADR-021 · Los ajustes de los instrumentos 3D viven en `VisualSettings.show` (2026-12-25)
+- **Contexto:** la afinación estaba en el estudio, fuera de los ajustes visuales, y solo la leía la partitura: ni la vista ni el video se enteraban. Ahora se suman el kit de batería y los colores de la guitarra.
+- **Decisión:** `show` guarda `afinacion`, `afinacionBajo`, `kitBateria` (`ConfigBateria`) y `guitarra3d` (`ConfigGuitarra`), todos opcionales; sin valor es lo de fábrica. Los tipos están en `core` y los comparten el editor, la vista y el exportador.
+- **Consecuencias:**
+  - Lo que se ve es lo que sale en el video, sin pasar datos aparte.
+  - Los ajustes guardados pasan a la versión 4: la afinación que hubiera se conserva.
+  - Al cambiar de afinación, una nota se queda en su cuerda con el traste que le toca; si no cabe, se busca otra.
+
+### ADR-022 · Las manos del piano son una capa de Three.js dentro del visualizador (2026-12-25)
+- **Contexto:** el piano se dibuja con PixiJS en 2D y la mano es un modelo 3D con esqueleto.
+- **Decisión:** `render/manospiano` dibuja las manos en su propio lienzo transparente y el visualizador lo pone como textura sobre las teclas. Cámara sin perspectiva: cada yema cae exacta sobre su tecla. El movimiento es función pura del tiempo (`plan.ts`). El esqueleto se comparte con la guitarra en `render/mano`.
+- **Consecuencias:**
+  - En vivo y en el video se ve lo mismo, sin código aparte en el exportador.
+  - Three.js solo se descarga si se encienden las manos.
+  - `render` ahora depende de `practice`, para sugerir manos y dedos cuando la pieza no los trae.
+
 ---
 ### Plantilla
 ```

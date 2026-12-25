@@ -176,6 +176,10 @@ function ownCost(
   size: HandSize,
 ): number {
   let cost = 0;
+  // Una octava sobre blancas va con 1 y 5; el 4 solo ayuda cuando arriba hay una negra.
+  const orilla = hand === 'R' ? chord.length - 1 : 0;
+  const ancho = chord[chord.length - 1]!.pitch - chord[0]!.pitch;
+  if (ancho >= 11 && fingers[orilla] !== 5 && !isBlack(chord[orilla]!.pitch)) cost += 6;
   chord.forEach((n, i) => (cost += placementCost(fingers[i]!, n.pitch)));
   // Apertura dentro del acorde: cada par vecino debe ser cómodo.
   for (let i = 1; i < chord.length; i++) {

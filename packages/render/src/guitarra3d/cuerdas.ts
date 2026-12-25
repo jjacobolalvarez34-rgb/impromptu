@@ -19,10 +19,11 @@ export function leerRecorridos(raiz: Object3D): Recorridos {
       if (!nodo) break;
       puntos.push(nodo.getWorldPosition(new Vector3()));
     }
-    if (puntos.length < 2) return [];
+    // El bajo trae cuatro.
+    if (puntos.length < 2) break;
     salida.push(puntos);
   }
-  return ordenarRecorridos(salida);
+  return salida.length < 4 ? [] : ordenarRecorridos(salida);
 }
 
 /** De la 1.ª a la 6.ª cuerda como en `cuerdaZ` (la aguda en z negativo), venga como venga el modelo. */
