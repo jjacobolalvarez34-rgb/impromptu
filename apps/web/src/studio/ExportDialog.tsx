@@ -114,6 +114,16 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
     const usingOwn = useOwnAudio.getState().audio?.use === true;
     const piano = withPiano && usaPiano && !usingOwn ? await engine.preload() : null;
     if (controller.signal.aborted) return;
+    // Sin el piano, el video saldría mudo: mejor decirlo que entregar un archivo sin sonido.
+    if (withPiano && usaPiano && !usingOwn && !piano?.loaded) {
+      terminarTrabajo(id, { estado: 'error', mensaje: 'No se pudo cargar el sonido del piano' });
+      setState({
+        step: 'error',
+        message:
+          'No pudimos cargar el sonido del piano, y el video saldría mudo. Revisa la conexión y vuelve a intentar, o apaga el sonido de la app para exportarlo sin él.',
+      });
+      return;
+    }
     useStudio.setState({ exporting: true });
     try {
       const studioSettings = useStudio.getState().settings;

@@ -99,8 +99,14 @@ export class Piano {
     return { tau: this.panelSustain / 4, length: this.panelSustain * 1.25 };
   }
 
+  /**
+   * Están todas las notas de las capas pedidas. Se miran por nombre y no por cantidad: el piano
+   * estudio guarda además los ruidos de soltar, y con ellos la cuenta nunca daba (BUG-014).
+   */
   get loaded(): boolean {
-    return this.buffers.size === SAMPLED_PITCHES.length * this.layers.length;
+    return SAMPLED_PITCHES.every((p) =>
+      this.layers.every((l) => this.buffers.has(sampleName(p, l))),
+    );
   }
 
   /** Usa las muestras ya decodificadas de otro piano (por ejemplo, para exportar sin volver a descargar). */

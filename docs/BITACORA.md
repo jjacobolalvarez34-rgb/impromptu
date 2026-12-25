@@ -14,6 +14,12 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-25 · El video del piano salía sin sonido (sin verificar por Jacobo)
+- **Error serio, ya publicado en la 0.2.0** (BUG-014): con el piano estudio, el que viene puesto, el video de una pieza de piano salía mudo y sin aviso. Se encontró al exportar los videos de revisión.
+- Hecho: la app ya reconoce que el piano estudio cargó, y si el piano de verdad no carga, lo dice en vez de entregar un video sin sonido.
+- Videos de 14 s exportados desde la app y revisados por cuadros y por sonido, en `D:\Impromptu-videos\pruebas`: `bajo.mp4`, `ukelele.mp4` y `piano.mp4` (el comienzo de "Consuelo", con las manos).
+- Pruebas: 4 nuevas del piano. Kotlin en verde con los cambios de slides y tapping de la entrada anterior (8 min 43 s).
+
 ### 2026-12-25 · Más canciones de prueba, y los slides y tapping que no eran (sin verificar por Jacobo)
 - Pedido: "prueba con más canciones".
 - Hecho: cinco piezas nuevas en la biblioteca de prueba, todas de dominio público o propias: "En la gruta del rey de la montaña" (Grieg, 1875) para guitarra, bajo y batería con doble bombo; "Greensleeves" a dedos; y un blues con bajo caminante.

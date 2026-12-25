@@ -85,6 +85,12 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-014 · El video del piano salía sin sonido con el "piano estudio" (v0.2.0)
+- Dónde: `packages/audio/src/piano.ts` (`loaded`) y `packages/export/src/export.ts`. Afecta a la 0.2.0 en cualquier equipo donde suene el piano estudio, que es el sonido puesto de fábrica (la app de PC lo trae). Guitarra, bajo, batería y el celular no lo tienen.
+- Cómo reproducir: pieza de piano con el piano estudio → "Exportar video" con "Incluir el sonido de la app". El archivo no trae pista de audio y la app no avisa.
+- Causa: `loaded` comparaba la cantidad de muestras; el piano estudio guarda además los 88 ruidos de los apagadores, la cuenta no daba nunca y el exportador creía que no había piano.
+- Arreglo y prueba: `loaded` mira que estén todas las notas, por nombre (`packages/audio/src/piano.test.ts`). Y si el piano no carga, el diálogo lo dice en vez de entregar un video mudo. Verificado exportando desde la app: `ffprobe` da pista AAC de 18 s, máximo −1,8 dB.
+
 ### BUG-013 · Con muchas notas a la vez el piano se quemaba en blanco y se trababa
 - Dónde: web y PC, `packages/render/src/visualizer.ts` y `pool.ts`. El blanco y parte de la lentitud son de los efectos nuevos (no se llegaron a publicar); rearmar la escena en cada cuadro venía de antes.
 - Cómo reproducir: Pruebas → "2.000 notas en pantalla".
