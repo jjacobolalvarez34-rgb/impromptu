@@ -108,10 +108,7 @@ export class ManoPulsa extends ManoModelo {
       new Vector3(-0.5, 0.8, 0),
     );
     const { sube } = this.ejes;
-    this.borde.muneca.value
-      .copy(centro)
-      .addScaledVector(sube, -0.085)
-      .multiplyScalar(marco.medida);
+    this.borde.muneca.value.copy(centro).addScaledVector(sube, -0.085).multiplyScalar(marco.medida);
     this.borde.sube.value.copy(sube);
     this.borde.cristal.opacity = this.presente;
     this.grupo.updateMatrixWorld(true);

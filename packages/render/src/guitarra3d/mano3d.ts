@@ -166,7 +166,10 @@ export class ManoGuitarra extends ManoModelo {
       return [punto, new Vector3(-0.4, 0.6, 0)];
     }
     const g = Math.min(1, Math.max(0, (lugar.cuerda - 1) / (marco.cuerdas - 1)));
-    return [new Vector3(centro.x - 0.012, marco.medida < 1 ? -0.0265 : -0.0225, 0.011 - 0.014 * g), new Vector3(0.2, -1, 0.35)];
+    return [
+      new Vector3(centro.x - 0.012, marco.medida < 1 ? -0.0265 : -0.0225, 0.011 - 0.014 * g),
+      new Vector3(0.2, -1, 0.35),
+    ];
   }
 
   /** Dónde va la yema de un dedo ahora: pisando, esperando sobre su traste o de camino. */
@@ -187,11 +190,7 @@ export class ManoGuitarra extends ManoModelo {
       lugar.x +
       (this.lado === 'derecha' ? abierto : NUDILLOS[dedo]! + (abierto - NUDILLOS[dedo]!) * 0.35);
     const cuerda = Math.min(marco.cuerdas, Math.max(1, lugar.cuerda - 0.15 * dedo));
-    const punto = new Vector3(
-      x,
-      AIRE + 0.0015 * dedo,
-      medidasDe(marco).cuerda(cuerda, x),
-    );
+    const punto = new Vector3(x, AIRE + 0.0015 * dedo, medidasDe(marco).cuerda(cuerda, x));
     if (this.lado === 'derecha') {
       punto.y += 0.006;
       punto.addScaledVector(FUERA, 1 - this.presente);
