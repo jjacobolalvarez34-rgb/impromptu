@@ -38,6 +38,8 @@ export interface Manifiesto {
 export function bancoDe(instrument: Instrument, timbreGuitarra: Banco): Banco | null {
   if (instrument === 'drums') return 'bateria';
   if (instrument === 'bass') return 'bajo';
+  // PROVISIONAL(P28): la guitarra de nailon, hasta tener un ukelele grabado con licencia libre.
+  if (instrument === 'ukulele') return 'nylon';
   if (instrument === 'guitar') return timbreGuitarra === 'bajo' ? 'acero' : timbreGuitarra;
   return null;
 }

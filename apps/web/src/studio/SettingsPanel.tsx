@@ -1,5 +1,11 @@
-import { AFINACIONES_DE, afinacionDe, nombresCuerdas } from '@impromptu/core';
-import type { PedalKind } from '@impromptu/core';
+import {
+  AFINACIONES_DE,
+  CLAVE_AFINACION,
+  afinacionDe,
+  esDeCuerdas,
+  nombresCuerdas,
+} from '@impromptu/core';
+import type { InstrumentoCuerdas, PedalKind } from '@impromptu/core';
 import {
   ESTILOS_LISTOS,
   PALETAS,
@@ -39,19 +45,28 @@ const PARTE_DE_ABAJO: Record<Instrument, string> = {
   piano: 'del teclado',
   guitar: 'del mástil',
   bass: 'del mástil',
+  ukulele: 'del mástil',
   drums: 'de los parches',
 };
 const BRILLO_DE: Record<Instrument, string> = {
   piano: 'Brillo de la tecla',
   guitar: 'Brillo del traste',
   bass: 'Brillo del traste',
+  ukulele: 'Brillo del traste',
   drums: 'Brillo del parche',
 };
 
-/** La afinación de la guitarra o del bajo, y cómo queda cada cuerda. */
-function Afinaciones({ instrumento }: { instrumento: 'guitar' | 'bass' }) {
+/** Los de cuerdas: su nombre, con artículo, y su editor de colores (`show`). */
+const DE_CUERDAS = {
+  guitar: { nombre: 'Guitarra', con: 'la guitarra', colores: 'guitarra3d' },
+  bass: { nombre: 'Bajo', con: 'el bajo', colores: 'bajo3d' },
+  ukulele: { nombre: 'Ukelele', con: 'el ukelele', colores: 'ukelele3d' },
+} as const;
+
+/** La afinación del instrumento, y cómo queda cada cuerda. */
+function Afinaciones({ instrumento }: { instrumento: InstrumentoCuerdas }) {
   const show = useStudio((s) => s.settings.show);
-  const clave = instrumento === 'bass' ? 'afinacionBajo' : 'afinacion';
+  const clave = CLAVE_AFINACION[instrumento];
   const opciones = AFINACIONES_DE[instrumento];
   const cuerdas = nombresCuerdas(afinacionDe(instrumento, show[clave])).reverse();
   return (
@@ -66,8 +81,8 @@ function Afinaciones({ instrumento }: { instrumento: 'guitar' | 'bass' }) {
         }}
       />
       <p className="ui-secundario">
-        De la más grave a la más aguda: {cuerdas.join(' ')}. La pieza suena igual; cambian los
-        trastes donde se toca.
+        {instrumento === 'ukulele' ? 'De la 4.ª a la 1.ª' : 'De la más grave a la más aguda'}:{' '}
+        {cuerdas.join(' ')}. La pieza suena igual; cambian los trastes donde se toca.
       </p>
     </>
   );
@@ -231,9 +246,9 @@ export function SettingsPanel() {
   /** Nombre visible de la opción elegida, para los resúmenes. */
   const nombre = <T extends string>(lista: readonly { value: T; label: string }[], v: T) =>
     lista.find((o) => o.value === v)?.label ?? '';
-  const deCuerdas = instrumento === 'guitar' || instrumento === 'bass';
+  const deCuerdas = esDeCuerdas(instrumento) ? DE_CUERDAS[instrumento] : null;
   // La vista 3D tiene su propio escenario: no usa plantilla, tema, estilo de notas ni guías.
-  const guitarraEn3d = deCuerdas && settings.show.vista3d === true;
+  const guitarraEn3d = deCuerdas !== null && settings.show.vista3d === true;
   const bateria3d = bateriaEn3D(settings, instrumento);
   const en3d = guitarraEn3d || bateria3d;
   const kit = instrumento === 'drums' && settings.show.drumView === 'kit';
@@ -311,10 +326,10 @@ export function SettingsPanel() {
         </Seccion>
       )}
 
-      {deCuerdas && (
+      {deCuerdas && esDeCuerdas(instrumento) && (
         <Seccion
           id="instrumento"
-          titulo={instrumento === 'bass' ? 'Bajo' : 'Guitarra'}
+          titulo={deCuerdas.nombre}
           resumen={
             en3d
               ? lista(
@@ -328,7 +343,7 @@ export function SettingsPanel() {
         >
           {/* Pedido 63 (como Whammy): la guitarra en 3D, con su cámara. */}
           <Switch
-            label={instrumento === 'bass' ? 'Bajo en 3D' : 'Guitarra en 3D'}
+            label={`${deCuerdas.nombre} en 3D`}
             checked={guitarraEn3d}
             onChange={(vista3d) => setShow({ vista3d })}
           />
@@ -348,10 +363,8 @@ export function SettingsPanel() {
                 value={settings.show.camara3d ?? 'baja'}
                 onChange={(camara3d) => setShow({ camara3d })}
               />
-              {instrumento === 'bass' ? (
-                <EditorGuitarra cual="bajo3d" />
-              ) : (
-                settings.show.modelo3d !== 'provisional' && <EditorGuitarra cual="guitarra3d" />
+              {(instrumento !== 'guitar' || settings.show.modelo3d !== 'provisional') && (
+                <EditorGuitarra cual={deCuerdas.colores} />
               )}
               <Switch
                 label="Intro de cámara"
@@ -359,7 +372,7 @@ export function SettingsPanel() {
                 onChange={(intro3d) => setShow({ intro3d })}
               />
               <Switch
-                label={instrumento === 'bass' ? 'Manos translúcidas' : 'Mano translúcida'}
+                label={instrumento === 'guitar' ? 'Mano translúcida' : 'Manos translúcidas'}
                 checked={settings.show.mano3d === true}
                 onChange={(mano3d) => setShow({ mano3d })}
               />
@@ -385,7 +398,7 @@ export function SettingsPanel() {
               {parteDeAbajo}
             </>
           )}
-          {instrumento === 'guitar' && (
+          {instrumento !== 'bass' && (
             <Switch
               label="Flechas de rasgueo"
               checked={settings.show.strums !== false}
@@ -403,7 +416,7 @@ export function SettingsPanel() {
               />
             </>
           )}
-          <Afinaciones instrumento={instrumento === 'bass' ? 'bass' : 'guitar'} />
+          <Afinaciones instrumento={instrumento} />
         </Seccion>
       )}
 
@@ -875,7 +888,7 @@ export function SettingsPanel() {
         <p className="ui-secundario">
           {bateria3d
             ? 'En 3D la batería tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, elige otra vista.'
-            : `En 3D ${instrumento === 'bass' ? 'el bajo' : 'la guitarra'} tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, apaga ${instrumento === 'bass' ? 'Bajo' : 'Guitarra'} en 3D.`}
+            : `En 3D ${deCuerdas?.con} tiene su propio escenario. Para elegir plantilla, tema y estilo de las notas, apaga ${deCuerdas?.nombre} en 3D.`}
         </p>
       )}
     </div>

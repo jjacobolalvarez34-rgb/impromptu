@@ -164,7 +164,14 @@ export function exportMidi(take: Take): Uint8Array {
   for (const t of otros)
     partes.push({ name: t.name, notes: t.notes, pedals: [], instrument: t.instrument });
 
-  const PROGRAMA: Record<Instrument, number> = { piano: 0, guitar: 25, bass: 33, drums: 0 };
+  // General MIDI no tiene ukelele: va como guitarra de nailon y al importarlo se conoce por su nombre.
+  const PROGRAMA: Record<Instrument, number> = {
+    piano: 0,
+    guitar: 25,
+    bass: 33,
+    ukulele: 24,
+    drums: 0,
+  };
   let canal = 0;
   const tracks = [
     toTrack(take.title, conductor),

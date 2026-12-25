@@ -19,6 +19,8 @@ export interface NotaPanel {
 
 export interface DatosPanel {
   cuerdas: number;
+  /** En el bajo casi no hay acordes: toda la caja es para la tablatura. */
+  soloTablatura?: boolean;
   /** Altura MIDI de cada cuerda al aire, desde la 1.ª. */
   afinacion: readonly number[];
   notas: readonly NotaPanel[];
@@ -173,8 +175,7 @@ export class PanelAcordes {
     ctx.stroke();
     const m = Math.min(w, h) * 0.055;
     const dentro: Caja = { x: m, y: m, w: w - m * 2, h: h - m * 2 };
-    // En el bajo casi no hay acordes: toda la caja es para la tablatura.
-    if (this.datos.cuerdas < 6) {
+    if (this.datos.soloTablatura) {
       const alto = Math.min(dentro.h, dentro.w * 0.62);
       this.tablatura({ ...dentro, y: dentro.y + (dentro.h - alto) / 2, h: alto }, t);
       return;

@@ -8,7 +8,9 @@ import { useCamera } from './camera';
 import { syncVideo, useVideo } from './video';
 import { transport, useStudio } from './store';
 import type { Aspect } from './store';
-import { BASE_MODELOS, bateriaEn3D } from './video3d';
+import { esDeCuerdas } from '@impromptu/core';
+import { INSTRUMENTOS } from './Instrumento';
+import { BASE_MODELOS, bateriaEn3D, colores3d } from './video3d';
 import styles from './VisualizerView.module.css';
 
 /** Segundo cualquiera sin notas ni intro: el instrumento 3D cuando no hay pieza. */
@@ -85,8 +87,7 @@ export function VisualizerView({
   const host3dRef = useRef<HTMLDivElement>(null);
   const [g3d, setG3d] = useState<Guitarra3D | null>(null);
   const instrumento = useStudio((s) => s.instrumento);
-  const usar3d =
-    settings.show.vista3d === true && (instrumento === 'guitar' || instrumento === 'bass');
+  const usar3d = settings.show.vista3d === true && esDeCuerdas(instrumento);
   useEffect(() => {
     if (!usar3d) return;
     let alive = true;
@@ -118,14 +119,13 @@ export function VisualizerView({
       transport.entrada = 0;
     };
   }, [g3d, take, settings.show.intro3d]);
-  const { afinacion, afinacionBajo } = settings.show;
-  const colores3d = instrumento === 'bass' ? settings.show.bajo3d : settings.show.guitarra3d;
-  useEffect(() => g3d?.setColores(colores3d ?? {}), [g3d, colores3d]);
+  const colores = colores3d(settings.show, instrumento);
+  useEffect(() => g3d?.setColores(colores), [g3d, colores]);
   useEffect(() => {
-    const nombre = instrumento === 'bass' ? 'Bajo en 3D' : 'Guitarra en 3D';
-    g3d?.canvas.setAttribute('aria-label', nombre);
+    const nombre = INSTRUMENTOS.find((i) => i.value === instrumento)!.label;
+    g3d?.canvas.setAttribute('aria-label', `${nombre} en 3D`);
   }, [g3d, instrumento]);
-  useEffect(() => g3d?.setAfinacion(afinacion, afinacionBajo), [g3d, afinacion, afinacionBajo]);
+  useEffect(() => g3d?.setAfinacion(settings.show), [g3d, settings.show]);
   useEffect(() => g3d?.setNeon(settings.show.neon3d !== false), [g3d, settings.show.neon3d]);
   useEffect(() => g3d?.setRasgueos(settings.show.strums !== false), [g3d, settings.show.strums]);
   useEffect(() => g3d?.setPanel(settings.show.panel3d !== false), [g3d, settings.show.panel3d]);
@@ -179,7 +179,7 @@ export function VisualizerView({
   const kitBateria = settings.show.kitBateria;
   useEffect(() => b3d?.setKit(kitBateria ?? {}), [b3d, kitBateria]);
 
-  /** La vista 3D que se dibuja ahora (guitarra, bajo o batería), si hay. */
+  /** La vista 3D que se dibuja ahora (guitarra, bajo, ukelele o batería), si hay. */
   const vista3d = g3d ?? b3d;
   // Lo que se toca en vivo sale en la vista plana: la 3D muestra piezas.
   const enVivo = useStudio((s) => s.view === 'live');

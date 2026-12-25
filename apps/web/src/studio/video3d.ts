@@ -1,12 +1,18 @@
 import type { OpcionesVideo3D, OpcionesVideoBateria } from '@impromptu/export';
-import type { Instrument } from '@impromptu/core';
+import { esDeCuerdas } from '@impromptu/core';
+import type { ConfigGuitarra, Instrument } from '@impromptu/core';
 import type { VisualSettings } from '@impromptu/render';
 
 /** Carpeta de los modelos 3D (guitarras y mano). */
 export const BASE_MODELOS = `${import.meta.env.BASE_URL}modelos3d/`;
 
+/** Los colores que se eligieron para el instrumento en 3D. */
+export const colores3d = (show: VisualSettings['show'], i: Instrument): ConfigGuitarra =>
+  (i === 'bass' ? show.bajo3d : i === 'ukulele' ? show.ukelele3d : show.guitarra3d) ?? SIN_COLORES;
+const SIN_COLORES: ConfigGuitarra = {};
+
 /**
- * Pedido 63: si el estudio muestra la guitarra o el bajo en 3D, el video (y su vista previa)
+ * Pedido 63: si el estudio muestra la guitarra, el bajo o el ukelele en 3D, el video (y su vista previa)
  * salen igual, con la misma guitarra, cámara, intro, mano y neón. Si no, null: el visualizador.
  */
 export function opcionesVideo3D(
@@ -14,7 +20,7 @@ export function opcionesVideo3D(
   instrumento: Instrument,
 ): OpcionesVideo3D | null {
   const { show } = settings;
-  if (show.vista3d !== true || (instrumento !== 'guitar' && instrumento !== 'bass')) return null;
+  if (show.vista3d !== true || !esDeCuerdas(instrumento)) return null;
   const modelo = show.modelo3d ?? 'renend';
   return {
     modelo: modelo === 'provisional' ? null : modelo,
@@ -25,9 +31,8 @@ export function opcionesVideo3D(
     neon: show.neon3d !== false,
     rasgueos: show.strums !== false,
     panel: show.panel3d !== false,
-    colores: (instrumento === 'bass' ? show.bajo3d : show.guitarra3d) ?? {},
-    ...(show.afinacion ? { afinacion: show.afinacion } : {}),
-    ...(show.afinacionBajo ? { afinacionBajo: show.afinacionBajo } : {}),
+    colores: colores3d(show, instrumento),
+    afinaciones: show,
   };
 }
 

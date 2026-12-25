@@ -34,7 +34,7 @@ describe('tipos del modelo (contrato de ARQUITECTURA.md)', () => {
   it('uniones exactas', () => {
     expectTypeOf<Hand>().toEqualTypeOf<'L' | 'R'>();
     expectTypeOf<Finger>().toEqualTypeOf<1 | 2 | 3 | 4 | 5>();
-    expectTypeOf<Instrument>().toEqualTypeOf<'piano' | 'guitar' | 'bass' | 'drums'>();
+    expectTypeOf<Instrument>().toEqualTypeOf<'piano' | 'guitar' | 'bass' | 'ukulele' | 'drums'>();
     expectTypeOf<PedalKind>().toEqualTypeOf<'sustain' | 'sostenuto' | 'soft'>();
     expectTypeOf<NoteEvent['origin']>().toEqualTypeOf<
       'midi-live' | 'midi-file' | 'audio' | 'edit'

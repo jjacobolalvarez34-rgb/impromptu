@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent } from 'react';
-import { beatAt, beatGrid, tempoAt } from '@impromptu/core';
+import { beatAt, beatGrid, esDeCuerdas, tempoAt } from '@impromptu/core';
 import type { Instrument } from '@impromptu/core';
 import { instrumentoDe } from '@impromptu/render';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -91,6 +91,7 @@ const NOMBRE_HOJA: Record<Instrument, string> = {
   piano: 'Partitura',
   guitar: 'Tablatura',
   bass: 'Tablatura',
+  ukulele: 'Tablatura',
   drums: 'Partitura de batería',
 };
 
@@ -109,7 +110,7 @@ export function Estudio() {
   const en3d = useStudio(
     ({ settings: { show }, instrumento }) =>
       (instrumento === 'drums' && show.drumView === '3d') ||
-      ((instrumento === 'guitar' || instrumento === 'bass') && show.vista3d === true),
+      (esDeCuerdas(instrumento) && show.vista3d === true),
   );
   const [tab, setTab] = useState<'estudio' | 'tutorial' | 'partitura'>('estudio');
   // El tutorial (modo espera, mano que se practica) solo está activo en su pestaña.

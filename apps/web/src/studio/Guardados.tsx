@@ -69,7 +69,7 @@ export function Guardados<T extends Guardado>({
         }}
       >
         <label>
-          Guardar {cosa === 'bajo' ? 'este' : 'esta'} {cosa} como
+          Guardar {cosa === 'bajo' || cosa === 'ukelele' ? 'este' : 'esta'} {cosa} como
           <input
             value={nombre}
             maxLength={24}

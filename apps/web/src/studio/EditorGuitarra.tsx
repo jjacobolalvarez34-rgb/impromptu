@@ -51,9 +51,14 @@ const ZONAS: readonly {
   { zona: 'diapason', label: 'Diapasón', original: 'Original', listos: MADERAS },
 ];
 
-/** Pinta la guitarra o el bajo 3D: cuerpo, golpeador, maderas, herrajes y el cristal de la mano. */
-export function EditorGuitarra({ cual }: { cual: 'guitarra3d' | 'bajo3d' }) {
-  const esBajo = cual === 'bajo3d';
+const COSAS = { guitarra3d: 'guitarra', bajo3d: 'bajo', ukelele3d: 'ukelele' } as const;
+
+/** Pinta el instrumento 3D: cuerpo, golpeador, maderas, herrajes y el cristal de la mano. */
+export function EditorGuitarra({ cual }: { cual: keyof typeof COSAS }) {
+  const cosa = COSAS[cual];
+  const esGuitarra = cual === 'guitarra3d';
+  // El ukelele no tiene golpeador ni pastillas.
+  const zonas = ZONAS.filter((z) => cual !== 'ukelele3d' || z.zona !== 'golpeador');
   const c = useStudio((s) => s.settings.show[cual]) ?? {};
   const conMano = useStudio((s) => s.settings.show.mano3d === true);
   const propias = useStudio((s) => s.guitarrasPropias);
@@ -90,9 +95,11 @@ export function EditorGuitarra({ cual }: { cual: 'guitarra3d' | 'bajo3d' }) {
 
   return (
     <details className={styles.armar}>
-      <summary>{esBajo ? 'Pintar el bajo' : 'Pintar la guitarra'}</summary>
+      <summary>
+        Pintar {esGuitarra ? 'la' : 'el'} {cosa}
+      </summary>
       <div className={styles.armarCuerpo}>
-        {ZONAS.map(parte)}
+        {zonas.map(parte)}
         <Opciones
           label="Herrajes"
           options={HERRAJES}
@@ -102,12 +109,12 @@ export function EditorGuitarra({ cual }: { cual: 'guitarra3d' | 'bajo3d' }) {
         {conMano && parte({ zona: 'mano', label: 'Mano', original: 'Hielo', listos: CRISTALES })}
         {Object.values(c).some(Boolean) && (
           <Button onClick={() => poner({})}>
-            {esBajo ? 'Dejarlo como venía' : 'Dejarla como venía'}
+            {esGuitarra ? 'Dejarla como venía' : 'Dejarlo como venía'}
           </Button>
         )}
         <Guardados
-          titulo={esBajo ? 'Mis colores guardados' : 'Mis guitarras'}
-          cosa={esBajo ? 'bajo' : 'guitarra'}
+          titulo={esGuitarra ? 'Mis guitarras' : 'Mis colores guardados'}
+          cosa={cosa}
           propios={propias}
           esActual={(g) => JSON.stringify(g.colores) === JSON.stringify(c)}
           onPoner={(g) => poner(g.colores)}

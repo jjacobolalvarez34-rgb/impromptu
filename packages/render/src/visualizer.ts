@@ -13,7 +13,13 @@ import {
   Text,
   Texture,
 } from 'pixi.js';
-import { PIEZAS_BATERIA, SIMBOLO_TECNICA, beatGrid } from '@impromptu/core';
+import {
+  CLAVE_AFINACION,
+  PIEZAS_BATERIA,
+  SIMBOLO_TECNICA,
+  beatGrid,
+  esDeCuerdas,
+} from '@impromptu/core';
 import type {
   Beat,
   Instrument,
@@ -25,7 +31,7 @@ import type {
 import { calibratedKeyLine, calibratedKeyboard, coverRect } from './calibration';
 import { layoutKeyboard } from './keyboard-layout';
 import { COLOR_CUERDA, COLOR_PIEZA, KIT_REAL, carriles, instrumentoDe } from './instrumentos';
-import { rasgueos } from './rasgueo';
+import { rasgueos, seRasguea } from './rasgueo';
 import type { Rasgueo } from './rasgueo';
 import type { Carriles } from './instrumentos';
 import type { KeyboardLayout } from './keyboard-layout';
@@ -488,7 +494,9 @@ export class Visualizer {
     this.pulsosPorCompas = take?.timeSignature?.[0] ?? 4;
     this.pulsoIdx = 0;
     this.rasgueos =
-      this.carriles?.instrument === 'guitar' ? rasgueos(this.carriles.notas, this.beats) : [];
+      this.carriles && seRasguea(this.carriles.instrument)
+        ? rasgueos(this.carriles.notas, this.beats)
+        : [];
     this.rasgueoDe.clear();
     this.rasgueos.forEach((r, i) => {
       for (const id of r.ids) this.rasgueoDe.set(id, i);
@@ -613,15 +621,13 @@ export class Visualizer {
   setSettings(settings: VisualSettings): void {
     const antes = this.settings.show;
     const cambianFlechas = antes.strums !== settings.show.strums;
-    const cambiaAfinacion =
-      antes.afinacion !== settings.show.afinacion ||
-      antes.afinacionBajo !== settings.show.afinacionBajo;
-    this.settings = settings;
     const cual = this.carriles?.instrument;
-    if (
-      (cambianFlechas && cual === 'guitar') ||
-      (cambiaAfinacion && (cual === 'guitar' || cual === 'bass'))
-    )
+    const cambiaAfinacion =
+      cual !== undefined &&
+      esDeCuerdas(cual) &&
+      antes[CLAVE_AFINACION[cual]] !== settings.show[CLAVE_AFINACION[cual]];
+    this.settings = settings;
+    if ((cambianFlechas && cual !== undefined && seRasguea(cual)) || cambiaAfinacion)
       this.setTake(this.tomaActual);
     this.theme = getTheme(settings.themeId);
     this.applyBackground();

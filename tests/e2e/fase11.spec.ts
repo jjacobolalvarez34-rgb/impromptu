@@ -319,16 +319,14 @@ test('guitarra en 3D: las tres cámaras (pedido 63)', async ({ page }, info) => 
   await lienzo.screenshot({ path: 'test-results/capturas/guitarra3d-vertical.png' });
 });
 
-test('bajo en 3D: su propio modelo, con las dos manos, y se puede pintar', async ({ page }, info) => {
+test('bajo en 3D: su propio modelo, con las dos manos, y se puede pintar', async ({
+  page,
+}, info) => {
   test.skip(info.project.name === 'celular', 'Capturas de escritorio');
   test.setTimeout(240_000);
   const modelo = page.waitForResponse((r) => r.url().includes('modelos3d/bajo/guitarra.gltf'));
   await page.goto('/estudio');
-  await page
-    .getByRole('button', { name: /rock/ })
-    .filter({ hasText: /Bajo/ })
-    .first()
-    .click();
+  await page.getByRole('button', { name: /rock/ }).filter({ hasText: /Bajo/ }).first().click();
   await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
     timeout: 30_000,
   });
@@ -346,6 +344,35 @@ test('bajo en 3D: su propio modelo, con las dos manos, y se puede pintar', async
     .click();
   await page.waitForTimeout(3000);
   await lienzo.screenshot({ path: 'test-results/capturas/bajo3d.png' });
+});
+
+test('ukelele: se elige, y en 3D trae su modelo, sus acordes y sus afinaciones', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular', 'Capturas de escritorio');
+  test.setTimeout(240_000);
+  const modelo = page.waitForResponse((r) => r.url().includes('modelos3d/ukelele/guitarra.gltf'));
+  await page.goto('/estudio?instrumento=ukelele');
+  await expect(page.getByRole('button', { name: /^Instrumento: Ukelele/ })).toBeVisible();
+  await page
+    .getByRole('button', { name: /susanna/i })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: /Reproducir/ }).first()).toBeEnabled({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('tab', { name: 'Tablatura' })).toBeVisible();
+  await expect(page.getByText(/G C E A/)).toBeVisible();
+  await page.getByRole('switch', { name: 'Ukelele en 3D' }).click();
+  const lienzo = page.getByRole('img', { name: 'Ukelele en 3D' });
+  await expect(lienzo).toBeVisible({ timeout: 30_000 });
+  expect((await modelo).ok()).toBe(true);
+  await expect(page.getByRole('radiogroup', { name: 'Modelo' })).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Manos translúcidas' }).click();
+  await page.getByText('Pintar el ukelele').click();
+  await expect(page.getByRole('radiogroup', { name: 'Golpeador y pastillas' })).toHaveCount(0);
+  await page.waitForTimeout(3000);
+  await lienzo.screenshot({ path: 'test-results/capturas/ukelele3d.png' });
 });
 
 test('batería en 3D: cámaras, colores y vuelta a la vista plana', async ({ page }, info) => {

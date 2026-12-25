@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Object3D } from 'three';
+import type { InstrumentoCuerdas } from '@impromptu/core';
 import { ESCALA, TRASTES, cuerdaZ, trasteX } from './geometria';
 import type { Anchos } from './geometria';
 
@@ -19,7 +20,7 @@ export function leerRecorridos(raiz: Object3D): Recorridos {
       if (!nodo) break;
       puntos.push(nodo.getWorldPosition(new Vector3()));
     }
-    // El bajo trae cuatro.
+    // El bajo y el ukelele traen cuatro.
     if (puntos.length < 2) break;
     salida.push(puntos);
   }
@@ -35,9 +36,13 @@ export function ordenarRecorridos(r: Vector3[][]): Vector3[][] {
  * Radio (m) de cada cuerda. De verdad van de 0,13 a 0,6 mm: aquí un poco más gruesas, para que la
  * más fina no desaparezca vista desde la cámara, pero guardando la diferencia entre ellas.
  */
-export function radioCuerda(s: number, cuerdas: number): number {
-  return cuerdas === 4 ? 0.0006 + s * 0.00016 : 0.00026 + s * 0.00008;
+export function radioCuerda(s: number, instrumento: InstrumentoCuerdas): number {
+  if (instrumento === 'ukulele') return NAILON[s - 1] ?? NAILON[0]!;
+  return instrumento === 'bass' ? 0.0006 + s * 0.00016 : 0.00026 + s * 0.00008;
 }
+
+/** Las del ukelele: la 4.ª es aguda, así que es delgada (igual que en `ukelele.py`). */
+const NAILON = [0.0006, 0.00072, 0.00086, 0.00064];
 
 /**
  * Punto de la cuerda `s` a la distancia `x` de la cejuela. Sobre el diapasón va donde caen las

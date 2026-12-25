@@ -74,3 +74,19 @@ describe('partitura de otros instrumentos', () => {
     expect(xml).toContain('<sign>F</sign><line>4</line>');
   });
 });
+
+describe('ukelele', () => {
+  it('clave de sol sin octava, cuatro líneas y la 4.ª cuerda aguda', () => {
+    const t = toma('ukulele', [60, 64, 67, 72]);
+    const score = buildScore(t, { beats: beatsOf(t), instrument: 'ukulele' });
+    const xml = toMusicXml(score, { instrument: 'ukulele' });
+    expect(xml).toContain('<part-name>Ukelele</part-name>');
+    expect(xml).not.toContain('clef-octave-change');
+    expect(xml).toContain('<staff-lines>4</staff-lines>');
+    expect(xml).toContain(
+      '<staff-tuning line="1"><tuning-step>G</tuning-step><tuning-octave>4</tuning-octave>',
+    );
+    // Do agudo: 1.ª cuerda, traste 3.
+    expect(xml).toContain('<string>1</string><fret>3</fret>');
+  });
+});

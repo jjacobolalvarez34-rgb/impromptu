@@ -48,10 +48,11 @@ interface RawTrack {
 
 /**
  * Instrumento de una pista (fase 9): canal 10 = batería; programas General MIDI 24–31 = guitarra y
- * 32–39 = bajo; lo demás, piano.
+ * 32–39 = bajo; lo demás, piano. El ukelele no tiene programa propio: se reconoce por el nombre.
  */
 function instrumentoDePista(r: RawTrack): Track['instrument'] {
   if (r.channels.size === 1 && r.channels.has(DRUM_CHANNEL)) return 'drums';
+  if (/\buk[eu]lele\b/i.test(r.name)) return 'ukulele';
   if (r.program !== null && r.program >= 24 && r.program <= 31) return 'guitar';
   if (r.program !== null && r.program >= 32 && r.program <= 39) return 'bass';
   return 'piano';

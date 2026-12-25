@@ -1,11 +1,19 @@
 import {
-  afinacionDe,
+  CLAVE_AFINACION,
   acordesDeGuitarra,
+  afinacionSegun,
   asignarTrastes,
   beatGrid,
   conTecnicas,
 } from '@impromptu/core';
-import type { Afinacion, ConfigGuitarra, NoteEvent, Take, Tecnica } from '@impromptu/core';
+import type {
+  AfinacionesElegidas,
+  ConfigGuitarra,
+  InstrumentoCuerdas,
+  NoteEvent,
+  Take,
+  Tecnica,
+} from '@impromptu/core';
 import type { Object3D } from 'three';
 import {
   ACESFilmicToneMapping,
@@ -90,11 +98,13 @@ import {
   trasteX,
 } from './geometria';
 import type { Anchos } from './geometria';
-import { MODELOS_GUITARRA, MODELO_BAJO, medidaDe } from './modelos';
+import { MODELOS_GUITARRA, MODELO_DE, medidaDe } from './modelos';
+import { ManoRasguea, planearPasadas } from './rasguea3d';
+import type { Pasada } from './rasguea3d';
 import type { ModeloGuitarra } from './modelos';
 
 /**
- * Vista 3D de guitarra y bajo (pedido 63, como Whammy con cámara y modelo propios): la guitarra
+ * Vista 3D de guitarra, bajo y ukelele (pedido 63, como Whammy con cámara y modelo propios): la guitarra
  * vista desde una cámara a elegir, las notas cayendo hasta su traste y cuerda, y la cuerda que
  * suena encendida en neón. Mientras llegan los modelos reales (P25), la guitarra es provisional,
  * armada por código.
@@ -189,7 +199,7 @@ export class Guitarra3D {
   private readonly piezas = new Group();
   /** El modelo real elegido, ya alineado a las medidas de la escena. */
   private modelo: Object3D | null = null;
-  /** Lo que se eligió en Ajustes (null: la sencilla); una pieza de bajo trae su propio modelo. */
+  /** Lo que se eligió en Ajustes (null: la sencilla); el bajo y el ukelele traen su propio modelo. */
   private elegido: ModeloGuitarra['id'] | null = null;
   private modeloId: ModeloGuitarra['id'] | null = null;
   private readonly modelos = new Map<string, ModeloListo>();
@@ -208,10 +218,8 @@ export class Guitarra3D {
   private pintura: Pintura | null = null;
   private readonly vidrios: MaterialMano[] = [];
   private toma: Take | null = null;
-  private afinaciones: Record<'guitar' | 'bass', Afinacion | undefined> = {
-    guitar: undefined,
-    bass: undefined,
-  };
+  private afinaciones: AfinacionesElegidas = {};
+  private instrumento: InstrumentoCuerdas = 'guitar';
   private numCuerdas = 6;
   private notas: NotaCuerda[] = [];
   /** Rasgueos de la guitarra y sus flechas junto al mástil. */
@@ -239,6 +247,9 @@ export class Guitarra3D {
   /** La derecha del bajo, que pulsa con índice y medio. */
   private manoPulsa: ManoPulsa | null = null;
   private pulsos: Pulso[] = [];
+  /** La derecha del ukelele, que rasguea. */
+  private manoRasguea: ManoRasguea | null = null;
+  private pasadas: Pasada[] = [];
   /** Púa translúcida: va a la cuerda que se pulsa y la cruza en cada golpe (con la mano). */
   private pua: Mesh | null = null;
   private puaZ = 0;
@@ -323,19 +334,24 @@ export class Guitarra3D {
     return new Guitarra3D(opts);
   }
 
-  /** Las notas con cuerda y traste de la toma (guitarra o bajo). */
-  /** Afinación de la guitarra o del bajo: recalcula cuerdas y trastes de la pieza. */
-  setAfinacion(guitarra?: Afinacion, bajo?: Afinacion): void {
-    if (this.afinaciones.guitar === guitarra && this.afinaciones.bass === bajo) return;
-    this.afinaciones = { guitar: guitarra, bass: bajo };
-    if (this.toma) this.setTake(this.toma);
+  /** Las afinaciones elegidas: recalcula cuerdas y trastes de la pieza si cambia la suya. */
+  setAfinacion(elegidas: AfinacionesElegidas): void {
+    const clave = CLAVE_AFINACION[this.instrumento];
+    const cambia = this.afinaciones[clave] !== elegidas[clave];
+    this.afinaciones = elegidas;
+    if (this.toma && cambia) this.setTake(this.toma);
   }
 
+  /** Las notas con cuerda y traste de la toma, y con ellas el instrumento que se ve. */
   setTake(take: Take | null): void {
     this.toma = take;
-    const bajo = take?.tracks.some((t) => t.instrument === 'bass') ?? false;
-    const cuerdas = bajo ? 4 : 6;
-    if (cuerdas !== this.numCuerdas) {
+    const instrumento =
+      (['bass', 'ukulele'] as const).find((i) => take?.tracks.some((t) => t.instrument === i)) ??
+      'guitar';
+    const bajo = instrumento === 'bass';
+    const cuerdas = instrumento === 'guitar' ? 6 : 4;
+    if (instrumento !== this.instrumento) {
+      this.instrumento = instrumento;
       this.numCuerdas = cuerdas;
       this.construirProvisional();
       ponerNeon(this.piezas, this.guitarra, this.neon);
@@ -344,11 +360,10 @@ export class Guitarra3D {
     // Las piezas de demostración, las grabadas con el teclado y las del audio traen solo la altura:
     // la cuerda y el traste se calculan como en la vista 2D (las puestas a mano se respetan). Sin
     // esto la vista 3D no mostraba ninguna nota ni encendía cuerdas (Jacobo, 2026-12-20).
-    const instrumento = bajo ? 'bass' : 'guitar';
     const propias = (take?.tracks ?? []).filter((t) => t.instrument === instrumento);
     const fuente =
       propias.length > 0 ? propias : (take?.tracks ?? []).filter((t) => t.instrument !== 'drums');
-    const afinacion = afinacionDe(instrumento, this.afinaciones[instrumento]);
+    const afinacion = afinacionSegun(instrumento, this.afinaciones);
     const originales = fuente.flatMap((t) => t.notes as NoteEvent[]);
     const conTraste = conTecnicas(asignarTrastes(originales, afinacion));
     const pulsos = take ? beatGrid(take.tempoMap, take.timeSignature, take.duration + 2) : [];
@@ -398,12 +413,14 @@ export class Guitarra3D {
     );
     this.antes = Math.max(0, INTRO + RESPIRO - (lista[0]?.start ?? INTRO + RESPIRO));
     const acordes = bajo ? [] : acordesDeGuitarra(conTraste, afinacion, pulsos);
-    const medida = medidaDe(cuerdas);
+    const medida = medidaDe(instrumento);
     this.planMano = planearMano(lista, acordes, 'izquierda', medida);
     this.planTapping = planearMano(lista, [], 'derecha', medida);
     this.pulsos = bajo ? planearPulsos(lista) : [];
+    this.pasadas = instrumento === 'ukulele' ? planearPasadas(lista, golpes) : [];
     this.panel.setDatos({
       cuerdas,
+      soloTablatura: bajo,
       afinacion,
       notas: lista,
       acordes,
@@ -418,11 +435,12 @@ export class Guitarra3D {
    */
   async setModelo(elegido: ModeloGuitarra['id'] | null, base: string): Promise<void> {
     this.elegido = elegido;
-    const id = this.numCuerdas === 4 ? MODELO_BAJO.id : elegido;
+    const propio = MODELO_DE[this.instrumento];
+    const id = propio?.id ?? elegido;
     this.modeloId = id;
     this.base = base;
     if (this.manoPedida && !this.mano) void this.setMano(true);
-    const info = [...MODELOS_GUITARRA, MODELO_BAJO].find((m) => m.id === id);
+    const info = propio ?? MODELOS_GUITARRA.find((m) => m.id === id);
     let cargado: ModeloListo | null = null;
     if (info) {
       cargado = this.modelos.get(info.id) ?? null;
@@ -509,8 +527,11 @@ export class Guitarra3D {
       const w0 = a0.distanceTo(g0);
       const w12 = a12.distanceTo(g12);
       if (info.pintar) {
-        const pintar = info.porNombre ? pintarPorNombre : pintarPorForma;
-        pintura = new Pintura(null, pintar(escena, info.pintar.cuerpo));
+        const { cuerpo, veta } = info.pintar;
+        pintura = new Pintura(
+          null,
+          info.porNombre ? pintarPorNombre(escena, cuerpo, veta) : pintarPorForma(escena, cuerpo),
+        );
       }
       return {
         obj: escena,
@@ -636,7 +657,9 @@ export class Guitarra3D {
       const tercera = clonarConHuesos(escena);
       this.manoQueToca = new ManoGuitarra(...vestida(escena), 'izquierda');
       this.manoTapping = new ManoGuitarra(...vestida(otra), 'derecha');
-      this.manoPulsa = new ManoPulsa(...vestida(tercera));
+      const derecha = vestida(tercera);
+      this.manoPulsa = new ManoPulsa(...derecha);
+      this.manoRasguea = new ManoRasguea(...derecha);
       this.scene.add(this.mano);
       this.setColores(this.colores);
       this.pua = this.crearPua(
@@ -676,8 +699,8 @@ export class Guitarra3D {
     const pua = this.pua;
     if (!pua || !this.manoPedida) return;
     // En el tapping la derecha está en el mástil: la púa se va con ella.
-    // El bajo se toca con los dedos.
-    const queda = this.pulsos.length > 0 ? 0 : 1 - (this.manoTapping?.presente ?? 0);
+    // El bajo y el ukelele se tocan con los dedos.
+    const queda = this.instrumento === 'guitar' ? 1 - (this.manoTapping?.presente ?? 0) : 0;
     pua.visible = queda > 0.02;
     (pua.material as MeshStandardMaterial).opacity = 0.4 * queda;
     if (!pua.visible) return;
@@ -696,7 +719,7 @@ export class Guitarra3D {
 
   private moverMano(t: number): void {
     if (!this.mano?.visible || !this.manoQueToca || !this.planMano) return;
-    const medida = medidaDe(this.numCuerdas);
+    const medida = medidaDe(this.instrumento);
     this.mano.scale.setScalar(medida);
     const marco = {
       cuerdas: this.numCuerdas,
@@ -706,7 +729,10 @@ export class Guitarra3D {
     };
     this.manoQueToca.actualizar(this.planMano, t, marco);
     if (this.planTapping) this.manoTapping?.actualizar(this.planTapping, t, marco);
-    this.manoPulsa?.actualizar(this.pulsos, t, marco, 1 - (this.manoTapping?.presente ?? 0));
+    // Las dos comparten el modelo: pulsa el bajo o rasguea el ukelele.
+    const libre = 1 - (this.manoTapping?.presente ?? 0);
+    if (this.instrumento === 'ukulele') this.manoRasguea?.actualizar(this.pasadas, t, marco, libre);
+    else this.manoPulsa?.actualizar(this.pulsos, t, marco, libre);
   }
 
   resize(width: number, height: number): void {
@@ -957,16 +983,17 @@ export class Guitarra3D {
     for (let s = 1; s <= this.numCuerdas; s++) {
       const color = new Color(COLOR_CUERDA[s - 1] ?? '#ffffff');
       // Acero las agudas; las graves van entorchadas en níquel: más oscuras, cálidas y mates.
-      const entorchada = this.numCuerdas === 4 || s > 3;
+      const nailon = this.instrumento === 'ukulele';
+      const entorchada = this.instrumento === 'bass' || s > 3;
       const cuerda = new Mesh(
         tuboCuerda(
           trazoCuerda(s, this.numCuerdas, this.anchos, this.recorridos),
-          radioCuerda(s, this.numCuerdas),
+          radioCuerda(s, this.instrumento),
         ),
         new MeshStandardMaterial({
-          color: entorchada ? 0xb5aa98 : 0xd9dadd,
-          metalness: 1,
-          roughness: entorchada ? 0.42 : 0.24,
+          color: nailon ? NAILON : entorchada ? 0xb5aa98 : 0xd9dadd,
+          metalness: nailon ? 0 : 1,
+          roughness: nailon ? 0.3 : entorchada ? 0.42 : 0.24,
           emissive: color,
           emissiveIntensity: 0,
         }),
@@ -1542,14 +1569,20 @@ function pintarPorForma(raiz: Object3D, colorCuerpo: number): PiezasPintadas {
   return { laca, mastil: arce, diapason, metal: cromo, plastico: negro };
 }
 
+/** Cuerdas de nailon: claras y sin brillo de metal. */
+const NAILON = 0xe9e4d8;
+
 /** Viste un modelo propio: cada malla trae escrito qué es (`scripts/guitarras3d/bajo.py`). */
-function pintarPorNombre(raiz: Object3D, colorCuerpo: number): PiezasPintadas {
-  const laca = new MeshPhysicalMaterial({
-    color: colorCuerpo,
-    roughness: 0.28,
-    clearcoat: 1,
-    clearcoatRoughness: 0.08,
-  });
+function pintarPorNombre(raiz: Object3D, colorCuerpo: number, veta?: number): PiezasPintadas {
+  const laca =
+    veta !== undefined
+      ? crearMadera(colorCuerpo, veta, 0.8)
+      : new MeshPhysicalMaterial({
+          color: colorCuerpo,
+          roughness: 0.28,
+          clearcoat: 1,
+          clearcoatRoughness: 0.08,
+        });
   const metal = new MeshStandardMaterial({ color: 0xcfcfd2, metalness: 1, roughness: 0.26 });
   const golpeador = new MeshPhysicalMaterial({
     color: 0x17171a,
@@ -1566,6 +1599,9 @@ function pintarPorNombre(raiz: Object3D, colorCuerpo: number): PiezasPintadas {
     niquel: new MeshStandardMaterial({ color: 0xa8a49c, metalness: 1, roughness: 0.36 }),
     negro: new MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.5 }),
     hueso: new MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.4 }),
+    /** El interior del cuerpo, visto por la boca. */
+    hueco: new MeshStandardMaterial({ color: 0x120a06, roughness: 1 }),
+    nylon: new MeshStandardMaterial({ color: NAILON, roughness: 0.3 }),
   };
   raiz.traverse((o) => {
     const m = o as Mesh;

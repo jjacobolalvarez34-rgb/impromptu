@@ -48,3 +48,15 @@ describe('MIDI de guitarra, bajo y batería', () => {
     ]);
   });
 });
+
+describe('ukelele', () => {
+  it('se reconoce por el nombre de la pista (General MIDI no lo tiene)', () => {
+    const una = (name: string, instrument: Instrument) => {
+      const take = createTake({ title: 't', tracks: [{ ...pista(instrument, 67), name }] });
+      return importMidi(exportMidi(take)).take.tracks[0]!.instrument;
+    };
+    expect(una('Ukelele', 'ukulele')).toBe('ukulele');
+    expect(una('Ukulele 1', 'guitar')).toBe('ukulele');
+    expect(una('Guitarra', 'guitar')).toBe('guitar');
+  });
+});

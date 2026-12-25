@@ -39,8 +39,8 @@ describe('cuerdas de la guitarra 3D', () => {
   });
 
   it('la grave es más gruesa que la aguda y ninguna pasa de 2 mm', () => {
-    expect(radioCuerda(6, 6)).toBeGreaterThan(radioCuerda(1, 6) * 2);
-    expect(radioCuerda(6, 6) * 2).toBeLessThan(0.002);
+    expect(radioCuerda(6, 'guitar')).toBeGreaterThan(radioCuerda(1, 'guitar') * 2);
+    expect(radioCuerda(6, 'guitar') * 2).toBeLessThan(0.002);
     const caras = tuboCuerda(trazoCuerda(1, 6, ANCHOS_REALES, []), 0.0004);
     expect(caras.getIndex()!.count).toBe(2 * 10 * 6);
   });

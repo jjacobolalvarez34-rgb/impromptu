@@ -1,4 +1,4 @@
-import type { NoteEvent } from './model';
+import type { Instrument, NoteEvent } from './model';
 
 /**
  * Guitarra (fase 9): afinaciones y elección de cuerda y traste para cada nota. Una misma nota
@@ -22,13 +22,39 @@ export const AFINACIONES = {
   'bajo-drop-d': [43, 38, 33, 26],
   'bajo-medio-tono-abajo': [42, 37, 32, 27],
   'bajo-tono-abajo': [41, 36, 31, 26],
+  /** Ukelele: la 4.ª es más aguda que la 3.ª (afinación reentrante). */
+  ukelele: [69, 64, 60, 67],
+  'ukelele-sol-grave': [69, 64, 60, 55],
+  'ukelele-medio-tono-abajo': [68, 63, 59, 66],
+  'ukelele-re': [71, 66, 62, 69],
+  'ukelele-baritono': [64, 59, 55, 50],
 } as const satisfies Record<string, readonly number[]>;
 
 export type Afinacion = keyof typeof AFINACIONES;
 
+/** Los de cuerdas con trastes: comparten mástil, tablatura y vista 3D. */
+export type InstrumentoCuerdas = Extract<Instrument, 'guitar' | 'bass' | 'ukulele'>;
+
+export const esDeCuerdas = (i: Instrument): i is InstrumentoCuerdas =>
+  i === 'guitar' || i === 'bass' || i === 'ukulele';
+
+/** Las afinaciones elegidas en los ajustes (sin valor: la normal). */
+export interface AfinacionesElegidas {
+  afinacion?: Afinacion;
+  afinacionBajo?: Afinacion;
+  afinacionUkelele?: Afinacion;
+}
+
+/** En qué ajuste se guarda la afinación de cada instrumento. */
+export const CLAVE_AFINACION = {
+  guitar: 'afinacion',
+  bass: 'afinacionBajo',
+  ukulele: 'afinacionUkelele',
+} as const satisfies Record<InstrumentoCuerdas, keyof AfinacionesElegidas>;
+
 /** Las afinaciones que se pueden elegir en cada instrumento; la primera es la normal. */
 export const AFINACIONES_DE: Readonly<
-  Record<'guitar' | 'bass', readonly { value: Afinacion; label: string }[]>
+  Record<InstrumentoCuerdas, readonly { value: Afinacion; label: string }[]>
 > = {
   guitar: [
     { value: 'estandar', label: 'Estándar' },
@@ -46,17 +72,30 @@ export const AFINACIONES_DE: Readonly<
     { value: 'bajo-medio-tono-abajo', label: 'Medio tono abajo' },
     { value: 'bajo-tono-abajo', label: 'Un tono abajo' },
   ],
+  ukulele: [
+    { value: 'ukelele', label: 'Estándar' },
+    { value: 'ukelele-sol-grave', label: 'Sol grave' },
+    { value: 'ukelele-medio-tono-abajo', label: 'Medio tono abajo' },
+    { value: 'ukelele-re', label: 'En Re' },
+    { value: 'ukelele-baritono', label: 'Barítono' },
+  ],
 };
 
 /** Las cuerdas al aire del instrumento con la afinación elegida (o la normal si no le sirve). */
 export function afinacionDe(
-  instrumento: 'guitar' | 'bass',
+  instrumento: InstrumentoCuerdas,
   elegida?: Afinacion | null,
 ): readonly number[] {
   const opciones = AFINACIONES_DE[instrumento];
   const una = opciones.find((o) => o.value === elegida) ?? opciones[0]!;
   return AFINACIONES[una.value];
 }
+
+/** Las cuerdas al aire con lo que haya en los ajustes. */
+export const afinacionSegun = (
+  instrumento: InstrumentoCuerdas,
+  show: AfinacionesElegidas,
+): readonly number[] => afinacionDe(instrumento, show[CLAVE_AFINACION[instrumento]]);
 
 const LETRAS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -66,6 +105,11 @@ export function nombresCuerdas(afinacion: readonly number[]): string[] {
 }
 
 export const TRASTES = 22;
+const TRASTES_UKELELE = 18;
+
+/** Hasta qué traste llega el mástil: el ukelele (cuatro cuerdas agudas) tiene 18. */
+export const trastesDe = (afinacion: readonly number[]): number =>
+  afinacion.length === 4 && afinacion[0]! >= 60 ? TRASTES_UKELELE : TRASTES;
 
 export interface Posicion {
   /** Cuerda: 1 la más aguda. */
@@ -79,9 +123,10 @@ export function posiciones(
   afinacion: readonly number[] = AFINACIONES.estandar,
 ): Posicion[] {
   const out: Posicion[] = [];
+  const tope = trastesDe(afinacion);
   afinacion.forEach((aire, i) => {
     const fret = pitch - aire;
-    if (fret >= 0 && fret <= TRASTES) out.push({ string: i + 1, fret });
+    if (fret >= 0 && fret <= tope) out.push({ string: i + 1, fret });
   });
   return out;
 }
@@ -173,7 +218,7 @@ function reafinar(n: NoteEvent, afinacion: readonly number[]): NoteEvent {
   if (n.string === undefined || n.fret === undefined) return n;
   const fret = n.pitch - (afinacion[n.string - 1] ?? NaN);
   if (fret === n.fret) return n;
-  if (fret >= 0 && fret <= TRASTES) return { ...n, fret };
+  if (fret >= 0 && fret <= trastesDe(afinacion)) return { ...n, fret };
   const suelta = { ...n };
   delete suelta.string;
   delete suelta.fret;

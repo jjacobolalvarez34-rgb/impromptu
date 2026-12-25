@@ -1,11 +1,20 @@
 import {
   HIHAT_ABIERTO,
   PIEZAS_BATERIA,
-  afinacionDe,
+  afinacionSegun,
   asignarTrastes,
+  esDeCuerdas,
   piezaDeNota,
+  trastesDe,
 } from '@impromptu/core';
-import type { Afinacion, Instrument, NoteEvent, Take, Track } from '@impromptu/core';
+import type {
+  AfinacionesElegidas,
+  Instrument,
+  InstrumentoCuerdas,
+  NoteEvent,
+  Take,
+  Track,
+} from '@impromptu/core';
 import type { KeyRect, KeyboardLayout } from './keyboard-layout';
 import { baquetas } from './baquetas';
 import type { Baqueta } from './baquetas';
@@ -84,18 +93,18 @@ function teclas(n: number, ancho: (i: number) => [number, number]): KeyboardLayo
   return { range: { low: 0, high: n - 1 }, whiteCount: n, keys, key: (p) => keys[p] };
 }
 
-/** Carriles de guitarra o bajo: se completan cuerda y traste si faltan. */
+/** Carriles de guitarra, bajo o ukelele: se completan cuerda y traste si faltan. */
 export function carrilesCuerdas(
   tracks: readonly Track[],
-  instrument: 'guitar' | 'bass',
-  elegida?: Afinacion,
+  instrument: InstrumentoCuerdas,
+  elegidas: AfinacionesElegidas = {},
 ): Carriles {
-  const afinacion = afinacionDe(instrument, elegida);
+  const afinacion = afinacionSegun(instrument, elegidas);
   const cuerdas = afinacion.length;
   const originales = tracks.filter((t) => t.instrument === instrument).flatMap((t) => t.notes);
   const conTraste = asignarTrastes(originales, afinacion);
   const maxTraste = conTraste.reduce((m, n) => Math.max(m, n.fret ?? 0), 0);
-  const trastes = Math.min(22, Math.max(12, maxTraste + 2)) + 1; // columnas, con el 0 (al aire)
+  const trastes = Math.min(trastesDe(afinacion), Math.max(12, maxTraste + 2)) + 1; // columnas, con el 0 (al aire)
   const col = 1 / trastes;
   const sub = col / cuerdas;
   const layout = teclas(trastes * cuerdas, (i) => {
@@ -162,10 +171,9 @@ export function carriles(
   tracks: readonly Track[],
   instrument: Instrument,
   /** Las afinaciones elegidas en los ajustes. */
-  show: { afinacion?: Afinacion; afinacionBajo?: Afinacion } = {},
+  show: AfinacionesElegidas = {},
 ): Carriles | null {
-  if (instrument === 'guitar') return carrilesCuerdas(tracks, instrument, show.afinacion);
-  if (instrument === 'bass') return carrilesCuerdas(tracks, instrument, show.afinacionBajo);
+  if (esDeCuerdas(instrument)) return carrilesCuerdas(tracks, instrument, show);
   if (instrument === 'drums') return carrilesBateria(tracks);
   return null;
 }

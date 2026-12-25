@@ -1,4 +1,4 @@
-// Genera los MIDIs de prueba de guitarra, bajo y batería (fase 9) en fixtures/demos.
+// Genera los MIDIs de prueba de guitarra, bajo, ukelele y batería (fase 9) en fixtures/demos.
 // Son piezas propias, o arreglos propios de canciones de dominio público: se pueden publicar. Uso: node scripts/demos-midi.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -618,7 +618,388 @@ for (let c = 0; c < 28; c++) {
 }
 compasBateria(fusion, 98, 0.25, { w: 'x', K: 'x', b: 'x' });
 
+// "En la gruta del rey de la montaña" (Edvard Grieg, 1875, dominio público), arreglo propio en
+// versión rock para guitarra, bajo y batería con doble bombo. El tema es de cuatro compases y va
+// creciendo: Si menor, Fa# menor, y otra vez Si menor más arriba y con todo.
+const grutaTema = [
+  [
+    [0, 0, 0.5],
+    [2, 0.5, 0.5],
+    [3, 1, 0.5],
+    [5, 1.5, 0.5],
+    [7, 2, 0.5],
+    [3, 2.5, 0.5],
+    [7, 3, 1],
+  ],
+  [
+    [6, 0, 0.5],
+    [2, 0.5, 0.5],
+    [6, 1, 1],
+    [5, 2, 0.5],
+    [1, 2.5, 0.5],
+    [5, 3, 1],
+  ],
+  [
+    [0, 0, 0.5],
+    [2, 0.5, 0.5],
+    [3, 1, 0.5],
+    [5, 1.5, 0.5],
+    [7, 2, 0.5],
+    [3, 2.5, 0.5],
+    [7, 3, 0.5],
+    [12, 3.5, 0.5],
+  ],
+  [
+    [10, 0, 0.5],
+    [7, 0.5, 0.5],
+    [3, 1, 0.5],
+    [7, 1.5, 0.5],
+    [10, 2, 2],
+  ],
+];
+/** Raíz del bajo en cada negra, contada desde la tónica. */
+const grutaBajos = [
+  [0, -5, 0, -5],
+  [2, -5, 1, -5],
+  [0, -5, 0, -5],
+  [3, -2, 3, 3],
+];
+const grutaGuitarra = [];
+const grutaBajo = [];
+const grutaBateria = [];
+[
+  [47, 72, 'suave'],
+  [47, 80, 'suave'],
+  [54, 88, 'medio'],
+  [54, 94, 'medio'],
+  [59, 104, 'todo'],
+  [59, 112, 'todo'],
+].forEach(([tonica, fuerza, nivel], parte) => {
+  const b = parte * 16;
+  const raiz = tonica === 54 ? 30 : 35;
+  grutaTema.forEach((compas, c) => {
+    const t0 = b + c * 4;
+    for (const [i, x, d] of compas)
+      grutaGuitarra.push([tonica + i, t0 + x, d * 0.9, fuerza + (x % 2 === 0 ? 8 : 0)]);
+    grutaBajos[c].forEach((i, x) => {
+      const p = raiz + i < 28 ? raiz + i + 12 : raiz + i;
+      if (nivel === 'todo')
+        for (const m of [0, 0.5]) grutaBajo.push([p, t0 + x + m, 0.44, m ? 88 : 110]);
+      else grutaBajo.push([p, t0 + x, nivel === 'suave' ? 0.5 : 0.85, fuerza]);
+    });
+    if (nivel === 'suave')
+      compasBateria(grutaBateria, t0, 0.25, {
+        h: parte === 0 ? 'x---x---x---x---' : 'x-o-x-o-x-o-x-o-',
+        b: 'x-------x-------',
+      });
+    else if (nivel === 'medio')
+      compasBateria(grutaBateria, t0, 0.25, {
+        h: 'x-o-x-o-x-o-x-o-',
+        c: c === 3 ? '----x-------x-xx' : '----x-------x---',
+        b: 'x-----x-x-----x-',
+      });
+    else if (c === 3)
+      compasBateria(grutaBateria, t0, 0.25, {
+        ...(parte === 5
+          ? { c: 'xxxx', 1: '----xxxx', 5: '--------xxxx', 6: '------------xxxx' }
+          : { c: '----x-------xxxx', r: 'x-x-x-x-x-x-----' }),
+        b: 'xoxoxoxoxoxoxoxo',
+      });
+    else
+      compasBateria(grutaBateria, t0, 0.25, {
+        ...(c === 0 ? { k: 'x' } : {}),
+        r: c === 0 ? '--x-x-x-x-x-x-x-' : 'x-x-x-x-x-x-x-x-',
+        c: '----x-------x---',
+        b: 'xoxoxoxoxoxoxoxo',
+      });
+  });
+});
+// Final: acordes de quinta con los golpes de la orquesta.
+for (const [x, d] of [
+  [0, 0.4],
+  [1.5, 0.4],
+  [3, 0.4],
+  [4, 3.5],
+]) {
+  const t0 = 96 + x;
+  [47, 54, 59].forEach((p, i) => grutaGuitarra.push([p, t0 + i * 0.012, d, 118]));
+  grutaBajo.push([35, t0, d, 118]);
+  grutaBateria.push([49, t0, 0.2, 122], [36, t0, 0.2, 122]);
+}
+
+// Guitarra a dedos: "Greensleeves" (tradicional inglesa, siglo XVI), arreglo propio en La menor: la
+// melodía arriba, el bajo con el pulgar y una nota en medio. En corcheas de 6/8.
+const greensleeves = [];
+{
+  const A = [
+    [
+      [60, 2],
+      [62, 1],
+      [64, 1.5],
+      [66, 0.5],
+      [64, 1],
+    ],
+    [
+      [62, 2],
+      [59, 1],
+      [55, 1.5],
+      [57, 0.5],
+      [59, 1],
+    ],
+    [
+      [60, 2],
+      [57, 1],
+      [57, 1.5],
+      [56, 0.5],
+      [57, 1],
+    ],
+    [
+      [59, 2],
+      [56, 1],
+      [52, 2],
+      [57, 1],
+    ],
+  ];
+  const cierre = [
+    [
+      [60, 1.5],
+      [59, 0.5],
+      [57, 1],
+      [56, 1.5],
+      [54, 0.5],
+      [56, 1],
+    ],
+    [[57, 6]],
+  ];
+  const coro = [
+    [
+      [67, 3],
+      [67, 1.5],
+      [66, 0.5],
+      [64, 1],
+    ],
+    A[1],
+    A[2],
+    [
+      [59, 2],
+      [56, 1],
+      [52, 3],
+    ],
+  ];
+  const compases = [...A, A[0], A[1], ...cierre, ...coro, coro[0], A[1], ...cierre];
+  const bajos = 'Am G Am E Am G AmE Am C G Am E C G AmE Am'.split(' ');
+  const pulgar = { Am: [45, 52], G: [43, 50], E: [40, 47], C: [48, 55] };
+  const CORCHEA = 0.5;
+  greensleeves.push([57, 0, 0.45, 80]);
+  compases.forEach((compas, k) => {
+    const t0 = CORCHEA + k * 3;
+    let x = 0;
+    for (const [p, d] of compas) {
+      greensleeves.push([p, t0 + x * CORCHEA, d * CORCHEA * 0.95, x === 0 ? 102 : 90]);
+      x += d;
+    }
+    const [uno, dos = uno] = bajos[k].match(/Am|[A-G]/g);
+    for (const [i, nombre] of [uno, dos].entries()) {
+      const [grave, medio] = pulgar[nombre];
+      const en = t0 + i * 3 * CORCHEA;
+      if (i === 0 || nombre !== uno)
+        greensleeves.push([grave, en, (nombre !== uno || dos !== uno ? 2.8 : 5.6) * CORCHEA, 76]);
+      if (!compas.some(([p]) => p === medio))
+        greensleeves.push([medio, en + 2 * CORCHEA, 0.9 * CORCHEA, 60]);
+    }
+  });
+}
+
+// Bajo caminante: blues de doce compases en Fa, una nota por negra que siempre llega por semitono.
+const caminante = [];
+{
+  const grados = {
+    F: [29, 33, 36, 38],
+    Bb: [34, 38, 41, 43],
+    C: [36, 40, 43, 45],
+    G: [31, 34, 38, 41],
+    D: [38, 42, 45, 48],
+  };
+  const doce = 'F Bb F F Bb Bb F D G C F C'.split(' ');
+  const vueltas = [...doce, ...doce, ...doce];
+  vueltas.forEach((acorde, c) => {
+    const notas = [...grados[acorde]];
+    const sigue = grados[vueltas[c + 1] ?? 'F'][0];
+    // Baja en vez de subir cada segundo compás del mismo acorde.
+    if (vueltas[c - 1] === acorde) notas.splice(0, 4, notas[0] + 12, notas[2], notas[1], 0);
+    notas[3] = c % 2 ? sigue + 1 : sigue - 1 < 28 ? sigue + 1 : sigue - 1;
+    notas.forEach((p, i) => {
+      caminante.push([p, c * 4 + i, 0.9, i % 2 ? 104 : 92]);
+      // El saltito de tresillo antes del siguiente compás.
+      if (i === 3 && c % 4 === 3) caminante.push([p, c * 4 + 3 + 2 / 3, 0.28, 70]);
+    });
+  });
+  caminante.push([29, vueltas.length * 4, 3.5, 110]);
+}
+
+// Ukelele: "Oh! Susanna" (Stephen Foster, 1848, dominio público), con arreglo propio: rasgueo, la
+// melodía y el estribillo rasgueado. Los acordes van por cuerda: la 4.ª es aguda y repite notas.
+const AIRE_UKE = [69, 64, 60, 67];
+/** Trastes de la 4.ª a la 1.ª, como se escriben. */
+const acordesUke = { C: '0003', F: '2010', G7: '0212', Am: '2000', Em: '0432', Dm: '2210' };
+const enCuerda = (cuerda, traste, t, d, v) => {
+  const p = AIRE_UKE[cuerda - 1] + traste;
+  return [p, t, d, v, `tab ${p} ${cuerda} ${traste}`];
+};
+const susanna = [];
+const golpeUke = (nombre, t, abajo, v, d) => {
+  const trastes = [...acordesUke[nombre]].map(Number);
+  const cuerdas = abajo ? [4, 3, 2, 1] : [1, 2, 3, 4];
+  cuerdas.forEach((c, i) =>
+    susanna.push(enCuerda(c, trastes[4 - c], t + i * 0.055, d - i * 0.055, v - i * 3)),
+  );
+};
+{
+  const verso = ['C', 'C', 'C', 'G7', 'C', 'C', 'C G7', 'C'];
+  const coro = ['F', 'F', 'C', 'G7', 'C', 'C', 'C G7', 'C'];
+  const rasguea = (acorde, b) => {
+    const [a, z = a] = acorde.split(' ');
+    // Abajo, abajo-arriba, arriba-abajo-arriba.
+    for (const [x, abajo, v] of [
+      [0, true, 104],
+      [1, true, 88],
+      [1.5, false, 74],
+      [2.5, false, 78],
+      [3, true, 92],
+      [3.5, false, 72],
+    ])
+      golpeUke(x < 2 ? a : z, b + x, abajo, v, x === 0 || x === 1.5 ? 0.92 : 0.46);
+  };
+  /** Por compás: [altura, negra, duración]. El último trae la anacrusa del siguiente. */
+  const linea = (fin) => [
+    [
+      [64, 0, 1],
+      [67, 1, 1],
+      [67, 2, 1.5],
+      [69, 3.5, 0.5],
+    ],
+    [
+      [67, 0, 1],
+      [64, 1, 1],
+      [60, 2, 1.5],
+      [62, 3.5, 0.5],
+    ],
+    fin
+      ? [
+          [64, 0, 1],
+          [64, 1, 1],
+          [62, 2, 1],
+          [62, 3, 1],
+        ]
+      : [
+          [64, 0, 1],
+          [64, 1, 1],
+          [62, 2, 1],
+          [60, 3, 1],
+        ],
+    fin
+      ? [[60, 0, 3]]
+      : [
+          [62, 0, 3],
+          [60, 3, 0.5],
+          [62, 3.5, 0.5],
+        ],
+  ];
+  const estribillo = [
+    [
+      [65, 0, 2],
+      [65, 2, 2],
+    ],
+    [
+      [69, 0, 1],
+      [69, 1, 2],
+      [69, 3, 1],
+    ],
+    [
+      [67, 0, 1],
+      [67, 1, 1],
+      [64, 2, 1],
+      [60, 3, 1],
+    ],
+    [
+      [62, 0, 3],
+      [60, 3, 0.5],
+      [62, 3.5, 0.5],
+    ],
+  ];
+  let b = 0;
+  verso.forEach((a) => (rasguea(a, b), (b += 4)));
+  // La anacrusa entra en el último compás del rasgueo.
+  susanna.splice(-8);
+  susanna.push([60, b - 1, 0.45, 88], [62, b - 0.5, 0.45, 88]);
+  for (const compas of [...linea(false), ...linea(true), ...estribillo, ...linea(true)]) {
+    for (const [p, x, d] of compas) susanna.push([p, b + x, d * 0.94, x === 0 ? 104 : 92]);
+    b += 4;
+  }
+  coro.forEach((a) => (rasguea(a, b), (b += 4)));
+  golpeUke('C', b, true, 104, 4);
+}
+
+// Ukelele: arpegios propios con la 4.ª aguda, que suena como campana entre las otras.
+const arpegiosUke = [];
+['C', 'Am', 'F', 'G7', 'C', 'Em', 'F', 'G7', 'Am', 'Em', 'F', 'C', 'Dm', 'Am', 'G7', 'G7'].forEach(
+  (nombre, k) => {
+    const trastes = [...acordesUke[nombre]].map(Number);
+    [3, 2, 4, 1, 2, 4, 1, 2].forEach((c, i) =>
+      arpegiosUke.push(enCuerda(c, trastes[4 - c], k * 4 + i * 0.5, 1.4, i === 0 ? 100 : 78)),
+    );
+  },
+);
+[4, 3, 2, 1].forEach((c, i) =>
+  arpegiosUke.push(enCuerda(c, [3, 0, 0, 0][c - 1], 64 + i * 0.12, 3.5, 92)),
+);
+
+const gruta = (archivo, instrumento, canal, programa, notas) => ({
+  archivo: `${archivo}-en-la-gruta-del-rey`,
+  nombre: `${instrumento}: En la gruta del rey de la montana`,
+  canal,
+  programa,
+  bpm: 144,
+  notas,
+});
+
 const piezas = [
+  gruta('guitarra', 'Guitarra', 0, 30, grutaGuitarra),
+  gruta('bajo', 'Bajo', 0, 34, grutaBajo),
+  gruta('bateria', 'Bateria', 9, 0, grutaBateria),
+  {
+    archivo: 'guitarra-greensleeves',
+    nombre: 'Guitarra: Greensleeves',
+    canal: 0,
+    programa: 24,
+    bpm: 84,
+    compas: [6, 8],
+    notas: greensleeves,
+  },
+  {
+    archivo: 'bajo-blues-caminante',
+    nombre: 'Bajo: blues caminante',
+    canal: 0,
+    programa: 32,
+    bpm: 132,
+    notas: caminante,
+  },
+  {
+    archivo: 'ukelele-oh-susanna',
+    nombre: 'Ukelele: Oh! Susanna',
+    canal: 0,
+    programa: 24,
+    bpm: 168,
+    notas: susanna,
+  },
+  {
+    archivo: 'ukelele-arpegios',
+    nombre: 'Ukelele: arpegios',
+    canal: 0,
+    programa: 24,
+    bpm: 104,
+    notas: arpegiosUke,
+  },
   {
     archivo: 'guitarra-tapping',
     nombre: 'Guitarra: tapping',

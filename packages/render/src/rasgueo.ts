@@ -1,4 +1,7 @@
-import type { Beat, NoteEvent } from '@impromptu/core';
+import type { Beat, Instrument, NoteEvent } from '@impromptu/core';
+
+/** Los que se tocan rasgueando acordes: el bajo no. */
+export const seRasguea = (i: Instrument): boolean => i === 'guitar' || i === 'ukulele';
 
 /**
  * Cómo se rasguea (fase 11, pedido de Jacobo): cada acorde de guitarra de 3 cuerdas o más

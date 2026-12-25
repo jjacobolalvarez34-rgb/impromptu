@@ -14,6 +14,30 @@ Una entrada por sesión, la más reciente arriba.
 
 ---
 
+### 2026-12-25 · Más canciones de prueba, y los slides y tapping que no eran (sin verificar por Jacobo)
+- Pedido: "prueba con más canciones".
+- Hecho: cinco piezas nuevas en la biblioteca de prueba, todas de dominio público o propias: "En la gruta del rey de la montaña" (Grieg, 1875) para guitarra, bajo y batería con doble bombo; "Greensleeves" a dedos; y un blues con bajo caminante.
+- **Error encontrado y corregido (web, PC y celular):** un riff pulsado se marcaba como slide si saltaba tres trastes, y como tapping si saltaba cinco, aunque todas las notas sonaran igual de fuertes. En la gruta, la mano derecha entraba a hacer tapping sin motivo. Ahora:
+  - Un slide sin deslizamiento medido solo se marca si la segunda nota suena más suave (no se volvió a pulsar).
+  - Un salto de 5 o 6 trastes solo es tapping si enseguida se suelta hacia donde estaba la izquierda. De 7 en adelante, como antes.
+- Medido en las piezas nuevas: ukelele, 15 cuadros de 2859 con un dedo abierto más de 24°; bajo de la gruta, 36 de 2618; en la guitarra de la gruta ya no hay dedos cruzados.
+- Lo que queda: en la guitarra de la gruta, el índice se estira hasta 51° durante una décima de segundo al saltar del traste 2 al 7. A esa velocidad una mano de verdad también se estira.
+- Pruebas: 364 unitarias en verde. Los cambios de Kotlin se prueban en la siguiente entrada.
+
+### 2026-12-25 · Ukelele: instrumento nuevo, en la vista plana y en 3D (sin verificar por Jacobo)
+- Pedido: "investiga el mejor modelo para otros instrumentos, no sé, quizá ukelele… y si encuentras le das de la misma forma que los otros".
+- Investigación: hay un ukelele CC0 en Poly Haven, pero con sus cuerdas y trastes habría que medirlo y prepararlo. Se hizo uno propio, como el bajo.
+- Hecho (web y PC):
+  - **Modelo propio** (`scripts/guitarras3d/ukelele.py`): ukelele de concierto con cuerpo de koa, boca, roseta, filete, puente de amarre, 18 trastes y dos clavijas por lado. Pesa 1 MB. La madera se puede teñir.
+  - **Escala de verdad:** mide 38,1 cm de cejuela a puente, así que la mano se ve grande, como es.
+  - **Mano derecha que rasguea** (`rasguea3d.ts`): el índice cruza las cuatro cuerdas en la dirección de cada golpe y toca cada una cuando suena. En las notas sueltas alterna abajo y arriba.
+  - **Lo demás:** acordes con su diagrama, tablatura de cuatro líneas, partitura en clave de sol, cinco afinaciones (Sol Do Mi La, sol grave, medio tono abajo, en Re y barítono), MIDI de ida y vuelta, y separar o pasar un audio a notas.
+  - Dos piezas nuevas: "Oh! Susanna" (Foster, 1848) y unos arpegios propios.
+- **Provisional:** suena con la guitarra de nailon (P28).
+- Errores encontrados por las pruebas y corregidos: antes del primer rasgueo la mano bajaba de golpe, y al terminar la pieza se iba volando.
+- Pruebas: tipos, lint y unitarias en verde (13 nuevas) y 22 de 22 en el navegador (`fase11` e `instrumentos`), con una nueva del ukelele. Capturas miradas: cuerpo, mano que rasguea de cerca y de lado, y ocho acordes.
+- No se hizo: el ukelele en el celular; dedos distintos para punteo (hoy todo lo pulsa el índice).
+
 ### 2026-12-25 · Bajo en 3D de verdad: modelo propio y dos manos (sin verificar por Jacobo)
 - Pedido: "¿el bajo está igual de pulidito que la guitarra?" (pendiente 0l).
 - Hecho (web y PC):

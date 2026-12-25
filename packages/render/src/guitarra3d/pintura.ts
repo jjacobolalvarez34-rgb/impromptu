@@ -92,10 +92,11 @@ export class Pintura {
     if (!piezas) return;
     const cambiar = (m: MeshStandardMaterial, color: string | number | undefined | null) =>
       m.color.set(color ?? (m.userData.deFabrica as number));
-    cambiar(piezas.laca, c.cuerpo);
     cambiar(piezas.plastico, c.golpeador);
     cambiar(piezas.metal, metal);
+    // Un cuerpo de madera a la vista (el ukelele) se tiñe con su veta, como el mástil.
     for (const [m, hex] of [
+      [piezas.laca, c.cuerpo],
       [piezas.mastil, c.mastil],
       [piezas.diapason, c.diapason],
     ] as const) {

@@ -21,6 +21,7 @@ const NOMBRE_INSTRUMENTO: Record<string, string> = {
   piano: 'piano',
   guitar: 'guitarra',
   bass: 'bajo',
+  ukulele: 'ukelele',
   drums: 'batería',
 };
 import { engine } from './audio';
@@ -206,7 +207,9 @@ export const useTranscribe = create<Store>((set, get) => {
             ? 'la batería'
             : instrumento === 'bass'
               ? 'el bajo'
-              : 'la guitarra';
+              : instrumento === 'ukulele'
+                ? 'el ukelele'
+                : 'la guitarra';
         fuente = await separarInstrumento(buffer, PARTE_DE[instrumento], {
           baseUrl: PIANO_MODEL_URL ?? SEPARADOR_URL,
           signal: controller.signal,

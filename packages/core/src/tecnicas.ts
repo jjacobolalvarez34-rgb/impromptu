@@ -13,6 +13,11 @@ export const BEND_MINIMO = 0.66;
 /** Dos notas están ligadas si entre el fin de una y el inicio de la otra hay menos que esto (s). */
 export const LIGADO = 0.05;
 
+/** Una nota ligada no se vuelve a pulsar: suena más suave que la de antes, al menos esto. */
+const SUAVE = 0.9;
+/** Trastes que la izquierda no alcanza sin moverse: solo puede ser la otra mano. */
+const LEJOS = 7;
+
 /** Símbolo de cada técnica en la tablatura y sobre la nota. */
 export const SIMBOLO_TECNICA: Record<Tecnica, string> = {
   bend: 'b',
@@ -50,6 +55,7 @@ export function conTecnicas(notes: readonly NoteEvent[]): NoteEvent[] {
       const sube = salto > 0;
       // Hacia o desde la cuerda al aire no se puede deslizar: no hay dedo que arrastrar.
       const alAire = a.fret === 0 || b.fret === 0;
+      const suave = b.velocity < a.velocity * SUAVE;
       if (a.tecnica === 'tap' && !sube) {
         // El tapping se suelta tirando de la cuerda: suena la que la otra mano ya tenía pisada.
         b.tecnica = 'pull';
@@ -57,11 +63,18 @@ export function conTecnicas(notes: readonly NoteEvent[]): NoteEvent[] {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
       } else if (salto >= 5) {
         // Un salto grande hacia arriba sin deslizarse: lo pisa la otra mano (tapping). Si suena más
-        // fuerte que la anterior, se pulsó: es la octava de una línea de bajo, no un tapping.
-        if (b.velocity <= a.velocity) b.tecnica = 'tap';
-      } else if (!alAire && Math.abs(salto) >= 3) {
+        // fuerte que la anterior, se pulsó: es la octava de una línea de bajo. Uno de 5 o 6 trastes
+        // solo cuenta si enseguida se suelta hacia donde estaba la izquierda; si no, es un riff.
+        const c = lista[i + 1];
+        const vuelve =
+          c !== undefined &&
+          Math.abs(c.start - b.end) <= LIGADO &&
+          b.fret! - c.fret! >= 3 &&
+          c.velocity <= b.velocity;
+        if (b.velocity <= a.velocity && (salto >= LEJOS || vuelve)) b.tecnica = 'tap';
+      } else if (!alAire && Math.abs(salto) >= 3 && suave) {
         b.tecnica = sube ? 'slide-arriba' : 'slide-abajo';
-      } else if (b.velocity < a.velocity * 0.9) {
+      } else if (suave) {
         // Uno o dos trastes (o la cuerda al aire), sin golpe de púa (suena más suave): hammer-on o pull-off.
         b.tecnica = sube ? 'hammer' : 'pull';
       }

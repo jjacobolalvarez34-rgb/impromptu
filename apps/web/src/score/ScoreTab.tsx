@@ -18,7 +18,7 @@ import { Button, Chips } from '@impromptu/ui';
 import { Circle, Download, FileMusic, Film, Mic, Printer, Square, LocateFixed } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
-import { afinacionDe, createTake, createTrack } from '@impromptu/core';
+import { afinacionSegun, createTake, createTrack, esDeCuerdas } from '@impromptu/core';
 import type { Instrument, Take } from '@impromptu/core';
 import { instrumentoDe } from '@impromptu/render';
 import { exportarVideoPartitura, fileName } from '@impromptu/export';
@@ -137,7 +137,7 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
   );
   const take = (grabando ? provisional : null) ?? abierta ?? vacia;
   const instrumento = take ? instrumentoDe(take) : elegido;
-  const cuerdas = instrumento === 'guitar' || instrumento === 'bass';
+  const cuerdas = esDeCuerdas(instrumento);
   const [soloTab, setSoloTab] = useState(false);
   const [meter, setMeter] = useState<Meter>(
     (take?.timeSignature ? `${take.timeSignature[0]}/${take.timeSignature[1]}` : '4/4') as Meter,
@@ -250,15 +250,14 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
   }, [take, beats, meter, instrumento, abierta, grabando]);
 
   // Se vuelve a escribir la tablatura si cambia la afinación.
-  const { afinacion: deGuitarra, afinacionBajo } = useStudio((s) => s.settings.show);
-  const afinacion =
-    instrumento === 'bass' ? afinacionDe('bass', afinacionBajo) : afinacionDe('guitar', deGuitarra);
+  const show = useStudio((s) => s.settings.show);
+  const afinacion = cuerdas ? afinacionSegun(instrumento, show) : undefined;
   const xml = useMemo(
     () =>
       score && take
         ? toMusicXml(score, {
             instrument: instrumento,
-            afinacion: cuerdas ? afinacion : undefined,
+            afinacion,
             soloTablatura: cuerdas && soloTab,
           })
         : null,
@@ -277,7 +276,7 @@ export function ScoreTab({ compact = false }: { compact?: boolean }) {
       const { seleccion: sel, score: sc, instrumento: inst } = estado.current;
       const actual = useStudio.getState().take;
       if (!sel || !sc || !actual) return;
-      const afin = inst === 'guitar' || inst === 'bass' ? afinacionElegida(inst) : undefined;
+      const afin = esDeCuerdas(inst) ? afinacionElegida(inst) : undefined;
       const r = editar(actual, sc, sel, ed, inst, afin);
       useStudio.getState().edit(() => r.take);
       setSeleccion(r.seleccion);

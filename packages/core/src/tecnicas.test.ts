@@ -54,7 +54,7 @@ describe('técnicas de guitarra (pedido 56)', () => {
   it('slide: dos notas ligadas en la misma cuerda que se deslizan', () => {
     const r = conTecnicas([n(0, 0.5, 3, 5, { desliz: 2 }), n(0.5, 1, 3, 7)]);
     expect(r[1]!.tecnica).toBe('slide-arriba');
-    const baja = conTecnicas([n(0, 0.5, 3, 9), n(0.52, 1, 3, 5)]);
+    const baja = conTecnicas([n(0, 0.5, 3, 9), n(0.52, 1, 3, 5, { velocity: 60 })]);
     expect(baja[1]!.tecnica).toBe('slide-abajo');
   });
 
@@ -83,6 +83,15 @@ describe('técnicas de guitarra (pedido 56)', () => {
     expect(r[1]!.tecnica).toBeUndefined();
     const otra = conTecnicas([n(0, 0.3, 1, 5), n(0.3, 0.6, 2, 7, { velocity: 50 })]);
     expect(otra[1]!.tecnica).toBeUndefined();
+  });
+
+  it('un riff pulsado no es slide ni tapping, aunque salte de traste', () => {
+    // La gruta del rey de la montaña: 2, 5, 2, 7, 5 en la misma cuerda, todas pulsadas.
+    const riff = [2, 5, 2, 7, 5].map((f, i) => n(i * 0.2, i * 0.2 + 0.19, 1, f));
+    expect(conTecnicas(riff).map((x) => x.tecnica)).toEqual(Array(5).fill(undefined));
+    // Pero 5, 10, 5 sí: la izquierda se queda en el 5 y la otra mano pisa el 10.
+    const tap = [5, 10, 5].map((f, i) => n(i * 0.1, i * 0.1 + 0.1, 1, f));
+    expect(conTecnicas(tap).map((x) => x.tecnica)).toEqual([undefined, 'tap', 'pull']);
   });
 
   it('respeta la técnica que ya trae una nota', () => {

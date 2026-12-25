@@ -1,10 +1,11 @@
 import {
-  afinacionDe,
+  afinacionSegun,
   asignarTrastes,
   createNoteEvent,
   createTake,
   createTrack,
   conTecnicas,
+  esDeCuerdas,
 } from '@impromptu/core';
 import type { Instrument, Take } from '@impromptu/core';
 import type { Golpe } from '@impromptu/transcribe';
@@ -20,6 +21,7 @@ export const INSTRUMENTOS = [
   { value: 'piano', label: 'Piano' },
   { value: 'guitar', label: 'Guitarra' },
   { value: 'bass', label: 'Bajo' },
+  { value: 'ukulele', label: 'Ukelele' },
   { value: 'drums', label: 'Batería' },
 ] as const satisfies readonly { value: Instrument; label: string }[];
 
@@ -29,20 +31,19 @@ export function instrumentoDeTexto(texto: string | null): Instrument | null {
   if (t === 'piano') return 'piano';
   if (t === 'guitarra' || t === 'guitar') return 'guitar';
   if (t === 'bajo' || t === 'bass') return 'bass';
+  if (t === 'ukelele' || t === 'ukulele') return 'ukulele';
   if (t === 'bateria' || t === 'batería' || t === 'drums') return 'drums';
   return null;
 }
 
-/** Las cuerdas al aire de la guitarra o del bajo, con la afinación de los ajustes. */
+/** Las cuerdas al aire del instrumento, con la afinación de los ajustes. */
 export function afinacionElegida(instrumento: Instrument): readonly number[] {
   const { show } = useStudio.getState().settings;
-  return instrumento === 'bass'
-    ? afinacionDe('bass', show.afinacionBajo)
-    : afinacionDe('guitar', show.afinacion);
+  return afinacionSegun(esDeCuerdas(instrumento) ? instrumento : 'guitar', show);
 }
 
 /**
- * Pasa una toma al instrumento elegido: sus pistas quedan con él y, en guitarra y bajo, cada nota
+ * Pasa una toma al instrumento elegido: sus pistas quedan con él y, en los de cuerdas, cada nota
  * con su cuerda y traste (el recorrido más cómodo para la mano).
  */
 export function conInstrumento(take: Take, instrumento: Instrument): Take {
@@ -96,12 +97,13 @@ const DATOS: Record<Instrument, { icono: ReactNode; texto: string }> = {
   piano: { icono: <Piano />, texto: 'Teclado, pedales y partitura de dos pentagramas.' },
   guitar: { icono: <Guitar />, texto: 'Notas sobre el mástil, cuerda y traste, tablatura.' },
   bass: { icono: <Guitar />, texto: 'Cuatro cuerdas, mástil y tablatura.' },
+  ukulele: { icono: <Guitar />, texto: 'Cuatro cuerdas de nailon, acordes y tablatura.' },
   drums: { icono: <Drum />, texto: 'Carriles por pieza, parches y partitura de batería.' },
 };
 
 /**
  * Selector compacto de arriba (pedido de Jacobo, 2026-11-18): un botón con el instrumento; al
- * tocarlo se abre un tablero con las cuatro opciones grandes y se cierra al elegir. Así la
+ * tocarlo se abre un tablero con las opciones grandes y se cierra al elegir. Así la
  * pantalla no se satura.
  */
 export function SelectorInstrumento() {
@@ -198,11 +200,12 @@ export function InsigniaInstrumento({ instrumento }: { instrumento: Instrument }
   );
 }
 
-/** Instrumento por el nombre de un MIDI de prueba (guitarra-…, bajo-…, bateria-…). */
+/** Instrumento por el nombre de un MIDI de prueba (guitarra-…, bajo-…, ukelele-…, bateria-…). */
 export function instrumentoPorNombre(nombre: string): Instrument {
   const n = nombre.toLowerCase();
   if (n.startsWith('guitarra')) return 'guitar';
   if (n.startsWith('bajo')) return 'bass';
+  if (n.startsWith('ukelele')) return 'ukulele';
   if (n.startsWith('batería') || n.startsWith('bateria')) return 'drums';
   return 'piano';
 }
@@ -210,6 +213,6 @@ export function instrumentoPorNombre(nombre: string): Instrument {
 /** "Conectar teclado", "Conectar batería" o "Conectar guitarra MIDI" según el instrumento. */
 export function textoConectar(instrumento: Instrument): string {
   if (instrumento === 'drums') return 'Conectar batería';
-  if (instrumento === 'guitar' || instrumento === 'bass') return 'Conectar guitarra MIDI';
+  if (esDeCuerdas(instrumento)) return 'Conectar guitarra MIDI';
   return 'Conectar teclado';
 }

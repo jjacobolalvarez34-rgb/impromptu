@@ -5,12 +5,12 @@
  */
 
 import type { ConfigBateria } from './drums';
-import type { Afinacion, ConfigGuitarra } from './guitar';
+import type { AfinacionesElegidas, ConfigGuitarra } from './guitar';
 
 export type Seconds = number;
 export type Hand = 'L' | 'R';
 export type Finger = 1 | 2 | 3 | 4 | 5;
-export type Instrument = 'piano' | 'guitar' | 'bass' | 'drums';
+export type Instrument = 'piano' | 'guitar' | 'bass' | 'ukulele' | 'drums';
 
 export type Tecnica = 'bend' | 'slide-arriba' | 'slide-abajo' | 'hammer' | 'pull' | 'tap';
 
@@ -112,7 +112,7 @@ export interface VisualProject {
       | 'chispa'; // ADR-010; cristal: pedido de Jacobo (2026-11-19)
     beatGuides: boolean; // líneas de compás y pulso (ADR-011)
   };
-  show: {
+  show: AfinacionesElegidas & {
     fingers: boolean;
     noteNames: boolean;
     pedals: PedalKind[];
@@ -145,9 +145,7 @@ export interface VisualProject {
     guitarra3d?: ConfigGuitarra;
     /** Lo mismo para el bajo, que tiene su propio modelo. */
     bajo3d?: ConfigGuitarra;
-    /** Afinación de la guitarra y del bajo (sin valor: la normal). */
-    afinacion?: Afinacion;
-    afinacionBajo?: Afinacion;
+    ukelele3d?: ConfigGuitarra;
     /** P25: qué guitarra 3D (sin valor: la negra clásica). */
     modelo3d?: 'provisional' | 'renend' | 'kastorides' | 'logan'; // pedido 63: guitarra y bajo con la zona de notas en perspectiva (encendida si falta)
   };

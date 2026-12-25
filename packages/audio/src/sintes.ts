@@ -183,6 +183,7 @@ export function golpe(nota: number, velocity: number, tasa: number): Float32Arra
 export const TIMBRE_DE: Record<Exclude<Instrument, 'piano' | 'drums'>, Timbre> = {
   guitar: 'acero',
   bass: 'bajo',
+  ukulele: 'nylon',
 };
 
 /**
@@ -241,7 +242,10 @@ export class Sintes {
   private buffer(instrument: Instrument, pitch: number, velocity: number): AudioBuffer {
     // La fuerza se agrupa de a 16 para reutilizar sonidos.
     const fuerza = Math.min(127, Math.max(1, Math.round(velocity / 16) * 16 || 8));
-    const timbre = instrument === 'bass' ? 'bajo' : this.timbreGuitarra;
+    const timbre =
+      instrument === 'bass' || instrument === 'ukulele'
+        ? TIMBRE_DE[instrument]
+        : this.timbreGuitarra;
     const clave = `${instrument}:${timbre}:${pitch}:${fuerza}`;
     let b = this.cache.get(clave);
     if (!b) {

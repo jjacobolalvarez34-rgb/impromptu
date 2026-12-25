@@ -30,14 +30,19 @@ def material(nombre):
     return materiales[nombre]
 
 
-def malla(nombre, pieza, verts, caras, angulo=35):
-    """`pieza` es el nombre del material: la app viste cada uno (modelos.ts)."""
+def malla(nombre, pieza, verts, caras, angulo=35, mira=None):
+    """
+    `pieza` es el nombre del material: la app viste cada uno (modelos.ts). `mira` es para las piezas
+    abiertas, que no tienen un afuera claro: 'arriba' (hacia la cara) o 'adentro' (un hueco).
+    """
     m = bpy.data.meshes.new(nombre)
     m.from_pydata([(x, -z, y) for x, y, z in verts], [], caras)
     m.validate()
     b = bmesh.new()
     b.from_mesh(m)
     bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    if mira == 'adentro' or (mira == 'arriba' and sum(c.normal.z * c.calc_area() for c in b.faces) < 0):
+        bmesh.ops.reverse_faces(b, faces=b.faces)
     bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4], ngon_method='EAR_CLIP')
     b.to_mesh(m)
     b.free()

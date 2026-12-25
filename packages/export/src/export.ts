@@ -1,6 +1,6 @@
 import { Piano, Sintes, takeVoices } from '@impromptu/audio';
 import type {
-  Afinacion,
+  AfinacionesElegidas,
   ConfigBateria,
   ConfigGuitarra,
   KeyboardCalibration,
@@ -77,8 +77,7 @@ export interface OpcionesVideo3D {
   /** Acorde y tablatura al lado (abajo en vertical). */
   panel: boolean;
   colores: ConfigGuitarra;
-  afinacion?: Afinacion;
-  afinacionBajo?: Afinacion;
+  afinaciones: AfinacionesElegidas;
 }
 
 export interface OpcionesVideoBateria {
@@ -133,8 +132,8 @@ export async function guitarra3dParaVideo(
   g.setNeon(o.neon);
   g.setRasgueos(o.rasgueos);
   g.setPanel(o.panel);
-  // La pieza va antes que el modelo: si es de bajo, trae el suyo.
-  g.setAfinacion(o.afinacion, o.afinacionBajo);
+  // La pieza va antes que el modelo: el bajo y el ukelele traen el suyo.
+  g.setAfinacion(o.afinaciones);
   g.setTake(take);
   await g.setModelo(o.modelo, o.base);
   await g.setMano(o.mano);

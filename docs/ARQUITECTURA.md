@@ -54,7 +54,7 @@ fixtures/         MIDI, WAV y video de prueba grabados por Jacobo
 type Seconds = number;
 type Hand = 'L' | 'R';
 type Finger = 1 | 2 | 3 | 4 | 5;
-type Instrument = 'piano' | 'guitar' | 'bass' | 'drums';
+type Instrument = 'piano' | 'guitar' | 'bass' | 'ukulele' | 'drums';
 
 interface NoteEvent {
   id: string;

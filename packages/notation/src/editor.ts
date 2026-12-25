@@ -8,10 +8,11 @@
  * el sonido y el MIDI dicen lo mismo. Las ediciones siguientes ya caen sobre la rejilla.
  */
 import {
-  AFINACIONES,
   PIEZAS_BATERIA,
+  afinacionDe,
   asignarTrastes,
   createNoteEvent,
+  esDeCuerdas,
   posiciones,
 } from '@impromptu/core';
 import type { Instrument, NoteEvent, Take } from '@impromptu/core';
@@ -137,11 +138,13 @@ export function editar(
           ? 38
           : instrumento === 'guitar'
             ? 64
-            : instrumento === 'bass'
-              ? 40
-              : sel.pentagrama === 0
-                ? 72
-                : 52;
+            : instrumento === 'ukulele'
+              ? 67
+              : instrumento === 'bass'
+                ? 40
+                : sel.pentagrama === 0
+                  ? 72
+                  : 52;
       const n = createNoteEvent({
         pitch: tecla,
         start: t0,
@@ -168,7 +171,7 @@ export function editar(
     }
     case 'cuerda': {
       // La misma nota en la cuerda siguiente (o anterior) donde quepa.
-      const afi = afinacion ?? (instrumento === 'bass' ? AFINACIONES.bajo : AFINACIONES.estandar);
+      const afi = afinacion ?? afinacionDe(esDeCuerdas(instrumento) ? instrumento : 'guitar');
       for (const n of elegidas) {
         const ops = posiciones(n.pitch, afi);
         const i = ops.findIndex((p) => p.string === n.string);
@@ -183,8 +186,8 @@ export function editar(
   }
 
   // Guitarra y bajo: las notas cambiadas buscan cuerda y traste de nuevo; las demás se respetan.
-  if (instrumento === 'guitar' || instrumento === 'bass') {
-    const afi = afinacion ?? (instrumento === 'bass' ? AFINACIONES.bajo : AFINACIONES.estandar);
+  if (esDeCuerdas(instrumento)) {
+    const afi = afinacion ?? afinacionDe(esDeCuerdas(instrumento) ? instrumento : 'guitar');
     const sin = notas.map((n) => {
       if (!cambiadas.has(n.id)) return n;
       const copia = { ...n };
@@ -250,7 +253,7 @@ export function hacerSeleccionable(
 ): () => void {
   const quitar: (() => void)[] = [];
   const bateria = instrumento === 'drums' ? teclaVistaBateria() : null;
-  const cuerdas = instrumento === 'guitar' || instrumento === 'bass';
+  const cuerdas = esDeCuerdas(instrumento);
   // Las notas de un acorde comparten el mismo grupo del SVG: se juntan para ponerle UN solo
   // escuchador (con uno por nota, al tocar el acorde ganaba siempre la última; error que vio
   // Jacobo: "edita la que es siguiente").
@@ -478,7 +481,7 @@ export class BarraEdicion {
         boton(sel.pentagrama === 0 ? 'A la izquierda' : 'A la derecha', 'Cambiar de mano (M)', () =>
           this.aplicar({ tipo: 'mano' }),
         );
-      if (this.instrumento === 'guitar' || this.instrumento === 'bass') {
+      if (esDeCuerdas(this.instrumento)) {
         boton('Cuerda▲', 'La misma nota en otra cuerda', () =>
           this.aplicar({ tipo: 'cuerda', delta: -1 }),
         );

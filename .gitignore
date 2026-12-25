@@ -53,3 +53,6 @@ apps/mobile/release/
 *.jks
 *.keystore
 .claude/scheduled_tasks.json
+
+# Temporales de Python (Blender)
+__pycache__/

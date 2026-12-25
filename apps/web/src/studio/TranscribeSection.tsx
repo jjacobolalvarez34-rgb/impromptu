@@ -1,3 +1,4 @@
+import { esDeCuerdas } from '@impromptu/core';
 import { Button, Chips, Lcd, Switch } from '@impromptu/ui';
 import { FileAudio, Mic, Square, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -55,7 +56,7 @@ export function MicSection() {
           Detecta bombo, caja, hi-hat, toms y platillos. Sale mejor con la batería sola.
         </p>
       )}
-      {(instrumento === 'guitar' || instrumento === 'bass') && (
+      {esDeCuerdas(instrumento) && (
         <p className="ui-secundario">
           La IA escucha las notas y elige cuerda y traste por ti. Sale mejor con el instrumento
           solo.

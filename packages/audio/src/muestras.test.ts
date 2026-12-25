@@ -49,3 +49,7 @@ describe('sonidos grabados', () => {
     ).toHaveLength(4);
   });
 });
+
+it('el ukelele suena con la guitarra de nailon, sea cual sea el timbre elegido', () => {
+  expect(bancoDe('ukulele', 'electrica')).toBe('nylon');
+});

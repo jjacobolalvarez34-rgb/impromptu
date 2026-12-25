@@ -1,13 +1,14 @@
 import {
-  AFINACIONES,
+  afinacionDe,
   asignarTrastes,
   createNoteEvent,
   createTake,
   createTrack,
+  esDeCuerdas,
   fitKeyboardRange,
   piezaDeNota,
 } from '@impromptu/core';
-import type { Instrument, NoteEvent, PedalEvent, Take } from '@impromptu/core';
+import type { Instrument, InstrumentoCuerdas, NoteEvent, PedalEvent, Take } from '@impromptu/core';
 import { spell } from './key';
 import type { Score, ScoreEvent } from './score';
 
@@ -127,15 +128,28 @@ const metronomo = (score: Score) =>
 const NOMBRES = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'];
 const ALTERADAS = new Set([1, 3, 6, 8, 10]);
 
+const PARTES: Readonly<Record<InstrumentoCuerdas, string>> = {
+  guitar: 'Guitarra',
+  bass: 'Bajo',
+  ukulele: 'Ukelele',
+};
+/** La guitarra y el bajo suenan una octava más abajo de lo escrito; el ukelele, donde se lee. */
+const CLAVES: Readonly<Record<InstrumentoCuerdas, string>> = {
+  guitar:
+    '<clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>',
+  bass: '<clef number="1"><sign>F</sign><line>4</line><clef-octave-change>-1</clef-octave-change></clef>',
+  ukulele: '<clef number="1"><sign>G</sign><line>2</line></clef>',
+};
+
 /**
- * MusicXML de guitarra o bajo (fase 9): pentagrama en clave de sol octava baja y, debajo, la
+ * MusicXML de guitarra, bajo o ukelele (fase 9): pentagrama (la guitarra, en clave de sol octava baja) y, debajo, la
  * tablatura con cuerda y traste. Las posiciones salen del mismo algoritmo de la app
  * (`asignarTrastes`), aplicado a la partitura cuantizada.
  */
 function guitarraXml(
   score: Score,
   afinacion: readonly number[],
-  bajo: boolean,
+  instrumento: InstrumentoCuerdas,
   /** Solo la tablatura, sin el pentagrama de notas (pedido de Jacobo). */
   soloTab = false,
 ): string {
@@ -176,9 +190,7 @@ function guitarraXml(
             ? '<clef><sign>TAB</sign><line>5</line></clef>' +
               `<staff-details><staff-lines>${lineas}</staff-lines>${afinacionXml}</staff-details></attributes>`
             : '<staves>2</staves>' +
-              (bajo
-                ? '<clef number="1"><sign>F</sign><line>4</line><clef-octave-change>-1</clef-octave-change></clef>'
-                : '<clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>') +
+              CLAVES[instrumento] +
               '<clef number="2"><sign>TAB</sign><line>5</line></clef>' +
               `<staff-details number="2"><staff-lines>${lineas}</staff-lines>${afinacionXml}</staff-details></attributes>`) +
           metronomo(score)
@@ -202,7 +214,7 @@ function guitarraXml(
       `<backup><duration>${measureLength}</duration></backup>${tab}</measure>`
     );
   });
-  return documento(score, bajo ? 'Bajo' : 'Guitarra', compases);
+  return documento(score, PARTES[instrumento], compases);
 }
 
 /** MusicXML de batería (fase 9): pentagrama de percusión, cada pieza en su lugar y los platillos con cruz. */
@@ -240,15 +252,13 @@ export function toMusicXml(
   } = {},
 ): string {
   const instrumento = opciones.instrument ?? 'piano';
-  if (instrumento === 'guitar')
+  if (esDeCuerdas(instrumento))
     return guitarraXml(
       score,
-      opciones.afinacion ?? AFINACIONES.estandar,
-      false,
+      opciones.afinacion ?? afinacionDe(instrumento),
+      instrumento,
       opciones.soloTablatura,
     );
-  if (instrumento === 'bass')
-    return guitarraXml(score, opciones.afinacion ?? AFINACIONES.bajo, true, opciones.soloTablatura);
   if (instrumento === 'drums') return bateriaXml(score);
   return pianoXml(score);
 }

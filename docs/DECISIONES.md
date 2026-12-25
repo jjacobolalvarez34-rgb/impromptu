@@ -283,6 +283,15 @@ Formato: contexto → decisión → consecuencias. Para agregar una, copia la pl
   - Three.js solo se descarga si se encienden las manos.
   - `render` ahora depende de `practice`, para sugerir manos y dedos cuando la pieza no los trae.
 
+### ADR-023 · El ukelele es un instrumento de cuerdas más (2026-12-25)
+- **Contexto:** guitarra y bajo se reconocían comparando `'guitar' || 'bass'` en más de veinte sitios, y la vista 3D distinguía al bajo por tener cuatro cuerdas. El ukelele también tiene cuatro.
+- **Decisión:** `Instrument` suma `'ukulele'`. En `core/guitar.ts`, `esDeCuerdas`, `CLAVE_AFINACION` y `afinacionSegun` dicen qué instrumentos comparten mástil y dónde guarda cada uno su afinación. La vista 3D se guía por el instrumento, no por el número de cuerdas (`MODELO_DE`, `medidaDe`).
+- **Consecuencias:**
+  - Sumar otro de cuerdas (mandolina, bajo de cinco) es un modelo, una afinación y pocas líneas.
+  - La 4.ª cuerda es más aguda que la 3.ª: ningún cálculo puede suponer que las cuerdas van de aguda a grave.
+  - El mástil tiene 18 trastes (`trastesDe`).
+  - General MIDI no tiene ukelele: se exporta como guitarra de nailon y al importar se reconoce por el nombre de la pista.
+
 ---
 ### Plantilla
 ```

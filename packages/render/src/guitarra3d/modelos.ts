@@ -1,3 +1,4 @@
+import type { InstrumentoCuerdas } from '@impromptu/core';
 import type { PinturaModelo } from './pintura';
 
 /**
@@ -6,13 +7,13 @@ import type { PinturaModelo } from './pintura';
  * Se sirven desde `modelos3d/<id>/scene.gltf` y se bajan solo al elegirlos.
  */
 export interface ModeloGuitarra {
-  id: 'renend' | 'kastorides' | 'logan' | 'bajo';
+  id: 'renend' | 'kastorides' | 'logan' | 'bajo' | 'ukelele';
   nombre: string;
   autor: string;
   /** Piezas del modelo que no se muestran (la negra trae también una versión gastada). */
   ocultar?: readonly string[];
   /** El modelo viene sin colores (todo gris): se pinta por la forma de cada pieza. */
-  pintar?: { cuerpo: number };
+  pintar?: { cuerpo: number; veta?: number };
   /** Hecho por nosotros en Blender: cada pieza trae el nombre de su material. */
   porNombre?: true;
   /** Cómo es su textura, para poder pintarlo de otros colores (`pintura.ts`). */
@@ -91,11 +92,30 @@ export const MODELO_BAJO: ModeloGuitarra = {
   cejuela: 0.2,
 };
 
+/** El ukelele de concierto, también propio (`scripts/guitarras3d/ukelele.py`): cuerpo de koa. */
+export const MODELO_UKELELE: ModeloGuitarra = {
+  id: 'ukelele',
+  nombre: 'Ukelele',
+  autor: 'Impromptu',
+  pintar: { cuerpo: 0xa8622c, veta: 0x5c3013 },
+  porNombre: true,
+  largo: 1.06,
+  cejuela: 0.233,
+};
+
+/** Los instrumentos que traen su propio modelo; la guitarra usa el que se elija. */
+export const MODELO_DE: Readonly<Partial<Record<InstrumentoCuerdas, ModeloGuitarra>>> = {
+  bass: MODELO_BAJO,
+  ukulele: MODELO_UKELELE,
+};
+
 /**
  * Cuánto mide en la escena un metro de verdad. El mástil de la escena siempre va de 0 a 0,648 m: el
- * bajo, que mide 0,864 m, se ve a tres cuartos y su mano también.
+ * bajo, que mide 0,864 m, se ve a tres cuartos, y el ukelele, de 0,381 m, a 1,7 veces. Las manos
+ * crecen igual.
  */
-export const medidaDe = (cuerdas: number): number => (cuerdas === 4 ? 0.75 : 1);
+export const medidaDe = (instrumento: InstrumentoCuerdas): number =>
+  ({ guitar: 1, bass: 0.75, ukulele: 1.7 })[instrumento];
 
 /** Mano realista para la mano translúcida (CC-BY-SA 4.0, Elena FF). */
 export const MODELO_MANO = { id: 'mano', autor: 'Elena FF' } as const;

@@ -12,8 +12,13 @@ export type SepararEtapa =
   | { stage: 'preparing' }
   | { stage: 'separating'; progress: number };
 
-/** La parte de cada instrumento: la guitarra va en "otros". */
-export const PARTE_DE = { guitar: 'other', bass: 'bass', drums: 'drums' } as const;
+/** La parte de cada instrumento: la guitarra y el ukelele van en "otros". */
+export const PARTE_DE = {
+  guitar: 'other',
+  ukulele: 'other',
+  bass: 'bass',
+  drums: 'drums',
+} as const;
 
 /**
  * Separa un instrumento de una canción completa (pedido 35, como Moises) con Spleeter en un
