@@ -47,6 +47,9 @@ enum class Origen(val clave: String, val texto: String) {
     }
 }
 
+/** Desde qué segundo va la pieza a qué tempo (negras por minuto). */
+data class Tempo(val tiempo: Double, val bpm: Double)
+
 data class Pieza(
     val id: String,
     val titulo: String,
@@ -57,6 +60,10 @@ data class Pieza(
     val instrumento: String = "piano",
     /** Último cambio (ms), para la nube (pedido 69). Las piezas viejas usan la fecha de creación. */
     val actualizada: Long = creada,
+    /** Compás escrito en el archivo ("6/8"); null si no se sabe. Lo usa la partitura. */
+    val compas: String? = null,
+    /** Tempo del archivo; vacío si no se sabe (grabaciones y audios): la partitura lo estima. */
+    val tempos: List<Tempo> = emptyList(),
 ) {
     val instr get() = com.mamutherd.impromptu.instrumentos.Instrumento.deClave(instrumento)
 
@@ -82,6 +89,8 @@ data class Pieza(
         put("origen", origen.clave)
         put("instrumento", instrumento)
         put("actualizada", actualizada)
+        compas?.let { put("compas", it) }
+        if (tempos.isNotEmpty()) put("tempos", temposJson("tiempo"))
         put("notas", JSONArray().apply {
             for (n in notas) put(JSONObject().apply {
                 put("tecla", n.tecla)
@@ -104,8 +113,19 @@ data class Pieza(
         })
     }
 
+    fun temposJson(claveTiempo: String = "time") = JSONArray().apply {
+        for (t in tempos) put(JSONObject().put(claveTiempo, t.tiempo).put("bpm", t.bpm))
+    }
+
+    /** El compás como lo guarda la web: [6, 8]. */
+    fun compasJson(): JSONArray? = compas?.split("/")?.mapNotNull { it.toIntOrNull() }
+        ?.takeIf { it.size == 2 && it.all { n -> n > 0 } }?.let { JSONArray(it) }
+
     /** Formato que entiende el paquete de notación de la web (Take simplificada). */
-    fun aJsonWeb(): JSONObject = JSONObject().apply {
+    fun aJsonWeb(afinacion: IntArray? = null): JSONObject = JSONObject().apply {
+        compasJson()?.let { put("timeSignature", it) }
+        if (tempos.isNotEmpty()) put("tempoMap", temposJson())
+        afinacion?.let { put("afinacion", JSONArray(it.toList())) }
         put("title", titulo)
         put("instrument", instrumento)
         put("duration", duracion)
@@ -131,6 +151,11 @@ data class Pieza(
     }
 
     companion object {
+        fun leerTempos(a: JSONArray?, claveTiempo: String = "time"): List<Tempo> =
+            List(a?.length() ?: 0) { i -> a!!.getJSONObject(i).let { Tempo(it.getDouble(claveTiempo), it.getDouble("bpm")) } }
+
+        fun leerCompas(a: JSONArray?): String? = a?.takeIf { it.length() == 2 }?.let { "${it.getInt(0)}/${it.getInt(1)}" }
+
         fun deJson(o: JSONObject): Pieza {
             val ns = o.getJSONArray("notas")
             val ps = o.getJSONArray("pedales")
@@ -141,6 +166,8 @@ data class Pieza(
                 origen = Origen.deClave(o.optString("origen")),
                 instrumento = o.optString("instrumento", "piano"),
                 actualizada = o.optLong("actualizada", o.getLong("creada")),
+                compas = o.optString("compas").ifEmpty { null },
+                tempos = leerTempos(o.optJSONArray("tempos"), "tiempo"),
                 notas = List(ns.length()) { i ->
                     val n = ns.getJSONObject(i)
                     Nota(

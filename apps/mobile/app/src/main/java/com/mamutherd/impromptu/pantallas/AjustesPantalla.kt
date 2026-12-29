@@ -177,6 +177,15 @@ fun AjustesPantalla(nav: Navegador) {
             }
             CuentaPanel()
             Panel(Modifier.fillMaxWidth()) {
+                Text("Guía", style = Tipos.TituloPanel)
+                Text(
+                    "Te muestra cada botón en su sitio: primero el inicio y, al abrir una pieza, sus controles.",
+                    style = Tipos.Secundario,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+                )
+                Tecla("Ver la guía otra vez", { com.mamutherd.impromptu.ui.GuiasVistas.olvidar(context); nav.alInicio() })
+            }
+            Panel(Modifier.fillMaxWidth()) {
                 Text("Acerca de Impromptu", style = Tipos.TituloPanel)
                 Text(
                     "Versión ${BuildConfig.VERSION_NAME}. Gratis y de código abierto. Un producto de Mamut Herd.",

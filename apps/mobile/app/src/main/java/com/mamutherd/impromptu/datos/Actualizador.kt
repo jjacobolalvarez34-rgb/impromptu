@@ -68,7 +68,7 @@ object Actualizador {
             val r = runCatching { ultimo(actual) }
             r.getOrNull()?.let { nueva = it }
             respuesta = when {
-                r.isFailure -> "No se pudo revisar si hay una versión nueva. Revisa tu conexión."
+                r.isFailure -> "No se pudo revisar si hay una versión nueva. Revisa tu conexión o prueba más tarde."
                 r.getOrNull() == null -> "Ya tienes la última versión ($actual)."
                 else -> null
             }
@@ -157,7 +157,10 @@ object Actualizador {
         c.setRequestProperty("Accept", "application/vnd.github+json")
         c.setRequestProperty("User-Agent", "Impromptu")
         try {
-            if (c.responseCode != 200) return null
+            // 404: aún no hay ningún release. Lo demás (GitHub caído o con demasiadas consultas) es un
+            // fallo: antes decía "Ya tienes la última versión" sin haberlo podido mirar.
+            if (c.responseCode == 404) return null
+            if (c.responseCode != 200) error("GitHub respondió ${c.responseCode}.")
             return deRelease(JSONObject(c.inputStream.bufferedReader().readText()), actual)
         } finally {
             c.disconnect()

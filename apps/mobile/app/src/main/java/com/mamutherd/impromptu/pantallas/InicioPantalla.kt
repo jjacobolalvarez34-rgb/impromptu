@@ -72,7 +72,11 @@ import com.mamutherd.impromptu.ui.C3
 import com.mamutherd.impromptu.ui.Etiqueta
 import com.mamutherd.impromptu.ui.Icono
 import com.mamutherd.impromptu.ui.Iconos
+import com.mamutherd.impromptu.ui.GuiaPantalla
 import com.mamutherd.impromptu.ui.Lcd
+import com.mamutherd.impromptu.ui.Marcas
+import com.mamutherd.impromptu.ui.PasoGuia
+import com.mamutherd.impromptu.ui.marcaGuia
 import com.mamutherd.impromptu.ui.Logo
 import com.mamutherd.impromptu.ui.PuntoRec
 import com.mamutherd.impromptu.ui.Tecla
@@ -81,6 +85,17 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val GUIA_INICIO = listOf(
+    PasoGuia("instrumento", "Elige tu instrumento", "Con cuál grabas y conviertes: piano, guitarra, bajo o batería."),
+    PasoGuia("teclado", "Tu teclado", "Conéctalo por USB con un adaptador OTG. Aquí ves si la app ya lo encontró."),
+    PasoGuia("grabar", "Grabar", "Graba lo que tocas en el teclado, con pedal y todo."),
+    PasoGuia("microfono", "Con el micrófono", "¿No tienes cable? Toca cerca del celular y la app escribe las notas."),
+    PasoGuia("audio", "Una canción a notas", "Elige un MP3, WAV o M4A. Puedes seguir usando la app mientras se convierte."),
+    PasoGuia("midi", "Un archivo MIDI", "Si ya tienes la canción en MIDI, ábrela aquí y queda lista al momento."),
+    PasoGuia("piezas", "Tus piezas", "Todo queda guardado aquí. Toca una para verla caer; el botón + la renombra, la exporta o la borra."),
+    PasoGuia("ajustes", "Ajustes", "Sonidos, afinación y tu cuenta. Aquí mismo puedes repetir esta guía."),
+)
 
 /**
  * Pantalla principal ("Piezas primero", DESIGN §5): arriba el estado del teclado y las cuatro
@@ -148,6 +163,9 @@ fun InicioPantalla(nav: Navegador) {
             .onFailure { Toast.makeText(context, "No se pudo guardar el MIDI.", Toast.LENGTH_LONG).show() }
     }
 
+    // Guía de la primera vez: ilumina cada parte de esta pantalla.
+    val marcas = remember { Marcas() }
+
     val acciones: @Composable (Int) -> Unit = { columnas ->
         val lista = listOf<@Composable (Modifier) -> Unit>(
             { m ->
@@ -156,12 +174,12 @@ fun InicioPantalla(nav: Navegador) {
                     Instrumento.Piano -> "Con tu teclado por USB"
                     else -> "Con tu guitarra MIDI o un teclado"
                 }
-                Accion(Iconos.Teclado, "Grabar", detalle, m, destacada = true) { nav.ir(Pantalla.Grabar) }
+                Accion(Iconos.Teclado, "Grabar", detalle, m.marcaGuia(marcas, "grabar"), destacada = true) { nav.ir(Pantalla.Grabar) }
             },
-            { m -> Accion(Iconos.Microfono, "Micrófono", "Toca y la app escribe", m) { nav.ir(Pantalla.Microfono) } },
-            { m -> Accion(Iconos.ArchivoAudio, "Audio a notas", "MP3, WAV o M4A", m) { abrirAudio.launch(arrayOf("audio/*")) } },
+            { m -> Accion(Iconos.Microfono, "Micrófono", "Toca y la app escribe", m.marcaGuia(marcas, "microfono")) { nav.ir(Pantalla.Microfono) } },
+            { m -> Accion(Iconos.ArchivoAudio, "Audio a notas", "MP3, WAV o M4A", m.marcaGuia(marcas, "audio")) { abrirAudio.launch(arrayOf("audio/*")) } },
             { m ->
-                Accion(Iconos.Abrir, "Abrir MIDI", "Archivo .mid", m) {
+                Accion(Iconos.Abrir, "Abrir MIDI", "Archivo .mid", m.marcaGuia(marcas, "midi")) {
                     abrirMidi.launch(arrayOf("audio/midi", "audio/x-midi", "audio/mid", "application/octet-stream"))
                 }
             },
@@ -177,7 +195,7 @@ fun InicioPantalla(nav: Navegador) {
     val piezas: LazyListScope.() -> Unit = piezas@{
         val enGrupo = Impromptu.piezas.lista.filter { grupo.incluye(it) }
         item(key = "titulo-piezas") {
-            Row(Modifier.padding(top = 18.dp).animateItem(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 18.dp).marcaGuia(marcas, "piezas").animateItem(), verticalAlignment = Alignment.CenterVertically) {
                 Etiqueta("Tus piezas", Modifier.weight(1f))
                 Etiqueta(if (grupo == Grupo.Videos) "${videos.size}" else "${enGrupo.size}")
             }
@@ -248,10 +266,11 @@ fun InicioPantalla(nav: Navegador) {
     val cabecera: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             Logo(tamano = 24, modifier = Modifier.weight(1f))
-            BotonIcono(Iconos.Ajustes, "Ajustes", { nav.ir(Pantalla.Ajustes) })
+            BotonIcono(Iconos.Ajustes, "Ajustes", { nav.ir(Pantalla.Ajustes) }, Modifier.marcaGuia(marcas, "ajustes"))
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (maxWidth >= 720.dp) {
             // Tableta: a la izquierda crear (y la cola); a la derecha las piezas.
@@ -262,8 +281,8 @@ fun InicioPantalla(nav: Navegador) {
                 ) {
                     cabecera()
                     AvisoActualizacion()
-                    EstadoTeclado()
-                    SelectorInstrumento()
+                    EstadoTeclado(Modifier.marcaGuia(marcas, "teclado"))
+                    SelectorInstrumento(Modifier.marcaGuia(marcas, "instrumento"))
                     acciones(2)
                     ColaConversiones(nav, Modifier.fillMaxWidth())
                 }
@@ -282,13 +301,15 @@ fun InicioPantalla(nav: Navegador) {
             ) {
                 item(key = "cabecera") { cabecera() }
                 item(key = "actualizacion") { AvisoActualizacion() }
-                item(key = "teclado") { EstadoTeclado() }
-                item(key = "instrumento") { SelectorInstrumento() }
+                item(key = "teclado") { EstadoTeclado(Modifier.marcaGuia(marcas, "teclado")) }
+                item(key = "instrumento") { SelectorInstrumento(Modifier.marcaGuia(marcas, "instrumento")) }
                 item(key = "cola") { ColaConversiones(nav, Modifier.fillMaxWidth()) }
                 item(key = "acciones") { acciones(2) }
                 piezas()
             }
         }
+    }
+    GuiaPantalla("inicio", GUIA_INICIO, marcas)
     }
 
     renombrar?.let { p ->
@@ -328,8 +349,8 @@ fun InicioPantalla(nav: Navegador) {
 
 /** Con qué instrumento se graba y se convierte (fase 9). */
 @Composable
-private fun SelectorInstrumento() {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+private fun SelectorInstrumento(modifier: Modifier = Modifier) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.fillMaxWidth()) {
         for (i in Instrumento.entries) {
             Chip(i.texto, Impromptu.instrumento == i, { Impromptu.elegirInstrumento(i) }, Modifier.weight(1f))
         }
@@ -337,10 +358,10 @@ private fun SelectorInstrumento() {
 }
 
 @Composable
-private fun EstadoTeclado() {
+private fun EstadoTeclado(modifier: Modifier = Modifier) {
     val nombre = Impromptu.teclado.nombre
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(4.dp))
             .background(C3.Lcd)

@@ -38,6 +38,11 @@ interface PiezaWeb {
     hand?: 'L' | 'R';
   }[];
   pedals: { kind: PedalKind; time: number; value: number }[];
+  /** Compás y tempo del archivo, si se saben: sin ellos el tempo se estima. */
+  timeSignature?: [number, number];
+  tempoMap?: { time: number; bpm: number }[];
+  /** Afinación elegida (guitarra y bajo), de la cuerda más aguda a la más grave. */
+  afinacion?: number[];
 }
 
 interface Puente {
@@ -81,6 +86,8 @@ function aTake(p: PiezaWeb): Take {
       }),
     ],
     duration: p.duration,
+    tempoMap: p.tempoMap ?? [],
+    ...(p.timeSignature ? { timeSignature: p.timeSignature } : {}),
     keyboardRange: fitKeyboardRange(notes.map((n) => n.pitch)),
   });
 }
@@ -90,6 +97,7 @@ let actual: Take | null = null;
 let instrumento: Instrument = 'piano';
 let compasActual: [number, number] = [4, 4];
 let soloTab = false;
+let afinacion: number[] | undefined;
 let seleccion: Seleccion | null = null;
 const historial: Take[] = [];
 const futuro: Take[] = [];
@@ -104,7 +112,11 @@ async function dibujar(take: Take, editable = true): Promise<void> {
     instrument: instrumento,
     ...(editable ? {} : { compasesMinimos: 4 }),
   });
-  xml = toMusicXml(partitura, { instrument: instrumento, soloTablatura: soloTab });
+  xml = toMusicXml(partitura, {
+    instrument: instrumento,
+    soloTablatura: soloTab,
+    ...(afinacion ? { afinacion } : {}),
+  });
   const el = document.getElementById('partitura')!;
   // Se reusa la misma hoja (pedido 28): al editar, la anterior queda a la vista hasta que la
   // nueva está lista.
@@ -163,12 +175,13 @@ function guardar(take: Take): void {
     })),
   );
   const pedales = take.tracks.flatMap((t) => t.pedals);
-  puente?.guardar?.(JSON.stringify({ notes: notas, pedals: pedales }));
+  const { tempoMap, timeSignature } = take;
+  puente?.guardar?.(JSON.stringify({ notes: notas, pedals: pedales, tempoMap, timeSignature }));
 }
 
 async function aplicar(ed: Edicion): Promise<void> {
   if (!actual || !partitura || !seleccion) return;
-  const r = editar(actual, partitura, seleccion, ed, instrumento);
+  const r = editar(actual, partitura, seleccion, ed, instrumento, afinacion);
   historial.push(actual);
   futuro.length = 0;
   actual = r.take;
@@ -193,6 +206,7 @@ async function mostrar(pieza: PiezaWeb, compas: string, soloTablatura = false): 
     instrumento = pieza.instrument ?? 'piano';
     compasActual = compas.split('/').map(Number) as [number, number];
     soloTab = soloTablatura;
+    afinacion = pieza.afinacion;
     actual = aTake(pieza);
     historial.length = 0;
     futuro.length = 0;
@@ -249,6 +263,7 @@ async function enVivo(pieza: PiezaWeb, compas: string): Promise<void> {
     instrumento = pieza.instrument ?? 'piano';
     compasActual = compas.split('/').map(Number) as [number, number];
     soloTab = false;
+    afinacion = pieza.afinacion;
     barra?.quitar();
     barra = null;
     seleccion = null;

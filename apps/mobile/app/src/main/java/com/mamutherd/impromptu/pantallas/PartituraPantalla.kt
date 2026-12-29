@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import com.mamutherd.impromptu.Impromptu
 import com.mamutherd.impromptu.Navegador
+import com.mamutherd.impromptu.instrumentos.Guitarra
 import com.mamutherd.impromptu.ui.C3
 import com.mamutherd.impromptu.ui.Chip
 import com.mamutherd.impromptu.ui.Icono
@@ -63,7 +64,9 @@ fun PartituraPantalla(id: String, nav: Navegador) {
     }
     val context = LocalContext.current
     val motor = Impromptu.motor
-    var compas by remember { mutableStateOf("4/4") }
+    // El compás de la pieza (antes empezaba siempre en 4/4, aunque el MIDI fuera 3/4 o 6/8).
+    var compas by remember(id) { mutableStateOf(pieza.compas ?: "4/4") }
+    val compases = remember(id) { listOf("4/4", "3/4", "2/4", "6/8").let { if (compas in it) it else it + compas } }
     var soloTab by remember { mutableStateOf(false) }
     var estado by remember { mutableStateOf("Escribiendo la partitura…") }
     var bpm by remember { mutableStateOf<Int?>(null) }
@@ -82,7 +85,8 @@ fun PartituraPantalla(id: String, nav: Navegador) {
         val w = web ?: return@LaunchedEffect
         estado = "Escribiendo la partitura…"
         bpm = null
-        val json = JSONObject.quote(pieza.aJsonWeb().toString())
+        val afinacion = if (pieza.instr.cuerdas) Guitarra.afinacion(pieza.instr, Impromptu.conversiones.afinacionDe(pieza.instr)) else null
+        val json = JSONObject.quote(pieza.aJsonWeb(afinacion).toString())
         // La página puede no haber cargado todavía: se reintenta hasta que exista `impromptu`.
         while (bpm == null) {
             w.evaluateJavascript("window.impromptu ? (impromptu.mostrar($json, '$compas', $soloTab), 1) : 0") { r ->
@@ -108,7 +112,7 @@ fun PartituraPantalla(id: String, nav: Navegador) {
             BotonIcono(Iconos.Volver, "Volver", { nav.volver() })
             Text(pieza.titulo, style = Tipos.TituloPanel, maxLines = 1, modifier = Modifier.weight(1f))
             if (pieza.instr.cuerdas) Chip(if (soloTab) "Solo tab" else "Notas y tab", soloTab, { soloTab = !soloTab })
-            for (c in listOf("4/4", "3/4", "2/4", "6/8")) Chip(c, compas == c, { compas = c })
+            for (c in compases) Chip(c, compas == c, { compas = c })
             Tecla(
                 if (tocando) "Pausa" else "Tocar",
                 { if (motor?.reproduciendo == true) motor.pausar() else motor?.tocar() },
@@ -288,6 +292,10 @@ private fun guardarEdicion(id: String, json: String) {
                 q.getInt("value"),
             )
         }
-        Impromptu.piezas.guardar(pieza.copy(notas = notas.sortedWith(compareBy({ it.inicio }, { it.tecla })), pedales = pedales.sortedBy { it.tiempo }))
+        Impromptu.piezas.guardar(pieza.copy(notas = notas.sortedWith(compareBy({ it.inicio }, { it.tecla })), pedales = pedales.sortedBy { it.tiempo },
+            // Al editar, la pieza toma el ritmo escrito: su tempo pasa a ser el de la hoja.
+            compas = com.mamutherd.impromptu.datos.Pieza.leerCompas(o.optJSONArray("timeSignature")) ?: pieza.compas,
+            tempos = com.mamutherd.impromptu.datos.Pieza.leerTempos(o.optJSONArray("tempoMap")),
+        ))
     }
 }

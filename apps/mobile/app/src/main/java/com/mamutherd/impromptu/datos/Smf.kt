@@ -12,7 +12,15 @@ object Smf {
     private const val TEMPO_US = 500_000 // 120 por minuto
 
     /** `instrumento`: "drums" si las notas van por el canal 10, "guitar" o "bass" por su programa (fase 9). */
-    class Leido(val notas: List<Nota>, val pedales: List<Pedal>, val nombre: String?, val instrumento: String = "piano")
+    class Leido(
+        val notas: List<Nota>,
+        val pedales: List<Pedal>,
+        val nombre: String?,
+        val instrumento: String = "piano",
+        /** Compás y tempo del archivo, para escribir la partitura como es. */
+        val compas: String? = null,
+        val tempos: List<Tempo> = emptyList(),
+    )
 
     class Formato(msg: String) : Exception(msg)
 
@@ -44,6 +52,7 @@ object Smf {
         val tempos = ArrayList<Pair<Long, Int>>() // tick, µs por negra
         var nombre: String? = null
         var programa: Int? = null
+        var compas: String? = null
         var orden = 0
         repeat(pistas) {
             if (p + 8 > bytes.size) return@repeat
@@ -65,6 +74,8 @@ object Smf {
                     val l = vlq()
                     if (tipo == 0x51 && l == 3) {
                         tempos += tick to ((bytes[p].toInt() and 0xFF shl 16) or (bytes[p + 1].toInt() and 0xFF shl 8) or (bytes[p + 2].toInt() and 0xFF))
+                    } else if (tipo == 0x58 && l >= 2 && compas == null) {
+                        compas = "${bytes[p].toInt()}/${1 shl bytes[p + 1].toInt()}"
                     } else if (tipo == 0x03 && nombre == null && l > 0) {
                         nombre = String(bytes, p, l, Charsets.UTF_8).trim().ifEmpty { null }
                     }
@@ -105,6 +116,7 @@ object Smf {
             return t + (tick - ultimoTick) * us / 1e6 / division
         }
 
+        val mapaTempo = tempos.filter { it.second > 0 }.map { (tick, us) -> Tempo(segundos(tick), 60e6 / us) }
         eventos.sortWith(compareBy({ it.tick }, { it.orden }))
         val notas = ArrayList<Nota>()
         val pedales = ArrayList<Pedal>()
@@ -131,14 +143,14 @@ object Smf {
         if (enBateria > enOtros) {
             val golpes = eventos.filter { it.tipo == 0x90 && it.b > 0 && it.canal == 9 }
                 .map { Nota(it.a, segundos(it.tick), segundos(it.tick) + 0.1, it.b) }
-            return Leido(golpes.sortedWith(compareBy({ it.inicio }, { it.tecla })), emptyList(), nombre, "drums")
+            return Leido(golpes.sortedWith(compareBy({ it.inicio }, { it.tecla })), emptyList(), nombre, "drums", compas, mapaTempo)
         }
         val instrumento = when (programa) {
             in 24..31 -> "guitar"
             in 32..39 -> "bass"
             else -> "piano"
         }
-        return Leido(notas.sortedWith(compareBy({ it.inicio }, { it.tecla })), pedales.sortedBy { it.tiempo }, nombre, instrumento)
+        return Leido(notas.sortedWith(compareBy({ it.inicio }, { it.tecla })), pedales.sortedBy { it.tiempo }, nombre, instrumento, compas, mapaTempo)
     }
 
     fun ticks(seg: Double) = (seg * PPQ * 1e6 / TEMPO_US).roundToLong()

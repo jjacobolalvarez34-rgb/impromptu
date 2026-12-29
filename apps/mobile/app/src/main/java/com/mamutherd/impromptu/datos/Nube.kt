@@ -293,7 +293,7 @@ fun resumir(p: Plan): String {
 
 /**
  * Traducción entre la [Pieza] del celular y la `Take` de la web (packages/core/src/model.ts).
- * Lo que el celular no maneja (dedos elegidos a mano, varias pistas, tempo, compás, medios)
+ * Lo que el celular no maneja (dedos elegidos a mano, varias pistas, medios)
  * se conserva tomando la Take original como base mientras las notas no cambien.
  */
 object TakeJson {
@@ -347,6 +347,11 @@ object TakeJson {
             .put("updatedAt", Instant.ofEpochMilli(p.actualizada).toString())
             .put("duration", p.duracion)
             .put("tracks", JSONArray().put(pista))
+            .apply {
+                // Sin compás o tempo propios se deja lo que traiga la original.
+                if (p.tempos.isNotEmpty()) put("tempoMap", p.temposJson())
+                p.compasJson()?.let { put("timeSignature", it) }
+            }
             .put("keyboardRange", JSONObject().put("low", rango.first).put("high", rango.last))
     }
 
@@ -398,6 +403,8 @@ object TakeJson {
             id = t.getString("id"),
             titulo = t.optString("title", "Pieza"),
             creada = creada,
+            compas = Pieza.leerCompas(t.optJSONArray("timeSignature")),
+            tempos = Pieza.leerTempos(t.optJSONArray("tempoMap")),
             origen = origen,
             notas = notas.sortedWith(compareBy({ it.inicio }, { it.tecla })),
             pedales = pedales.sortedBy { it.tiempo },

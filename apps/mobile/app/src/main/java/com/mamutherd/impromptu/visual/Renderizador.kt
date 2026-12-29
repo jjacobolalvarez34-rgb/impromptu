@@ -295,7 +295,7 @@ class Renderizador {
         val activas = HashMap<Int, Long>() // carril o traste*cuerdas+cuerda → color
         val desde = if (op.subiendo) t - op.ventana else t - 0.5
         val hasta = if (op.subiendo) t else t + op.ventana
-        val altoGema = maxOf(10f, 20f * escala)
+        val altoGema = maxOf(14f, 24f * escala)
         for (k in 0..columnas) c.drawRect(k * col, 0f, k * col + 1f, tope, linea)
         for (n in notas) {
             if (n.inicio > hasta) break
@@ -304,26 +304,21 @@ class Renderizador {
             if (fin < desde) continue
             val yInicio = if (op.subiendo) tope - ((t - n.inicio) * pps).toFloat() else tope - ((n.inicio - t) * pps).toFloat()
             if (bateria) {
-                // Gemas de alto fijo (pedidos 15 y 16); el hi-hat abierto, hueca (pedido 30).
+                // Alto fijo (pedidos 15 y 16) y la silueta de cada pieza, sin brillo hasta que suena.
                 val carril = Bateria.carril(n.tecla)
                 if (carril < 0) continue
                 val p = Bateria.PIEZAS[carril]
-                val w = col * (0.42f + 0.22f * n.fuerza / 127f)
+                val talla = GolpesBateria.talla(n.fuerza)
+                val w = minOf(col, maxOf(150f * escala, altoGema * 5)) * GolpesBateria.silueta(p.id).ancho * talla
+                val h = altoGema * (0.75f + 0.25f * talla)
                 val x = carril * col + (col - w) / 2
-                val y = if (op.subiendo) yInicio else yInicio - altoGema
-                if (y < tope && y + altoGema > 0f && n.inicio >= desde) {
-                    rect.set(x, y, x + w, minOf(y + altoGema, tope))
-                    pinta.color = p.color.toInt()
-                    if (n.tecla == Bateria.HIHAT_ABIERTO) {
-                        pinta.style = Paint.Style.STROKE
-                        pinta.strokeWidth = maxOf(3f, 5f * escala)
-                        c.drawRoundRect(rect, altoGema / 2, altoGema / 2, pinta)
-                        pinta.style = Paint.Style.FILL
-                    } else {
-                        pinta.alpha = (140 + 115 * n.fuerza / 127).coerceAtMost(255)
-                        c.drawRoundRect(rect, altoGema / 2, altoGema / 2, pinta)
-                        pinta.alpha = 255
-                    }
+                val y = if (op.subiendo) yInicio else yInicio - h
+                // Los que ya sonaron quedan bajo la base, que se pinta encima.
+                if (y < tope && y + h > 0f && n.inicio >= desde) {
+                    GolpesBateria.dibujar(
+                        c, p.id, x, y, w, h, p.color.toInt(), n.fuerza / 127f,
+                        GolpesBateria.luz(n.inicio - t), n.tecla == Bateria.HIHAT_ABIERTO, escala,
+                    )
                 }
                 if (n.inicio <= t && fin > t) activas[carril] = p.color
                 continue
@@ -451,7 +446,7 @@ class Renderizador {
         val escala = alto / 1080f
         val menor = minOf(ancho, alto)
         val pps = alto / op.ventana.toFloat()
-        val altoGema = maxOf(10f, 20f * escala)
+        val altoGema = maxOf(14f, 24f * escala)
         fun pieza(i: Int): FloatArray? {
             val k = kitReal[Bateria.PIEZAS[i].id] ?: return null
             return floatArrayOf(k[0] * ancho, k[1] * alto, minOf(k[2] * menor, 0.042f * ancho))
@@ -466,15 +461,14 @@ class Renderizador {
             val p = pieza(carril) ?: continue
             val fondoGema = p[1] - ((n.inicio - t) * pps).toFloat()
             if (fondoGema <= 0f) continue
-            val w = p[2] * (1.1f + 0.5f * n.fuerza / 127f)
-            rect.set(p[0] - w / 2, fondoGema - altoGema, p[0] + w / 2, fondoGema)
-            pinta.color = Bateria.PIEZAS[carril].color.toInt()
-            if (n.tecla == Bateria.HIHAT_ABIERTO) {
-                pinta.style = Paint.Style.STROKE
-                pinta.strokeWidth = maxOf(3f, 5f * escala)
-                c.drawRoundRect(rect, altoGema / 2, altoGema / 2, pinta)
-                pinta.style = Paint.Style.FILL
-            } else c.drawRoundRect(rect, altoGema / 2, altoGema / 2, pinta)
+            val pz = Bateria.PIEZAS[carril]
+            val talla = GolpesBateria.talla(n.fuerza)
+            val w = p[2] * 2.6f * GolpesBateria.silueta(pz.id).ancho * talla
+            val h = altoGema * (0.75f + 0.25f * talla)
+            GolpesBateria.dibujar(
+                c, pz.id, p[0] - w / 2, fondoGema - h, w, h, pz.color.toInt(), n.fuerza / 127f,
+                GolpesBateria.luz(n.inicio - t), n.tecla == Bateria.HIHAT_ABIERTO, escala,
+            )
         }
         for (i in Bateria.PIEZAS.indices) {
             val p = pieza(i) ?: continue

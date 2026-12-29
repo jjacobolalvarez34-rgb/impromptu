@@ -200,7 +200,7 @@ private fun HojaEnVivo(grabacion: Grabacion?, instrumento: Instrumento, modifier
                 Guitarra.asignar(vistas.sortedBy { it.inicio }, Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionDe(instrumento)))
             } else vistas.sortedBy { it.inicio }
             val p = Pieza("en-vivo", if (g != null) "Grabando" else "", 0L, Origen.Teclado, notas, emptyList(), instrumento.clave)
-            val json = JSONObject.quote(p.aJsonWeb().toString())
+            val json = JSONObject.quote(p.aJsonWeb(if (instrumento.cuerdas) Guitarra.afinacion(instrumento, Impromptu.conversiones.afinacionDe(instrumento)) else null).toString())
             w.evaluateJavascript("window.impromptu && impromptu.enVivo($json, '4/4')", null)
             w.evaluateJavascript("window.impromptu && impromptu.reloj($ahora, $sonando, 1)", null)
             delay(1000)

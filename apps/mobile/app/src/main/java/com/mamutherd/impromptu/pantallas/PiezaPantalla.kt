@@ -51,7 +51,11 @@ import com.mamutherd.impromptu.ui.C3
 import com.mamutherd.impromptu.ui.Chip
 import com.mamutherd.impromptu.ui.Icono
 import com.mamutherd.impromptu.ui.Iconos
+import com.mamutherd.impromptu.ui.GuiaPantalla
 import com.mamutherd.impromptu.ui.Lcd
+import com.mamutherd.impromptu.ui.Marcas
+import com.mamutherd.impromptu.ui.PasoGuia
+import com.mamutherd.impromptu.ui.marcaGuia
 import com.mamutherd.impromptu.ui.Tecla
 import com.mamutherd.impromptu.ui.Tipos
 import com.mamutherd.impromptu.visual.Renderizador
@@ -92,6 +96,7 @@ fun PiezaPantalla(id: String, nav: Navegador) {
     var tiempo by remember { mutableDoubleStateOf(0.0) }
     var velocidad by remember { mutableDoubleStateOf(1.0) }
     var controles by remember { mutableStateOf(true) }
+    val marcas = remember { Marcas() }
 
     DisposableEffect(pieza) {
         val ficha = motor?.cargar(pieza)
@@ -135,14 +140,14 @@ fun PiezaPantalla(id: String, nav: Navegador) {
             ) {
                 BotonIcono(Iconos.Volver, "Volver", { nav.volver() })
                 Text(pieza.titulo, style = Tipos.TituloPanel, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                Tecla(when (pieza.instr) { Instrumento.Guitarra, Instrumento.Bajo -> "Tablatura"; else -> "Partitura" }, { motor?.pausar(); nav.ir(Pantalla.Partitura(id)) }, altura = 40.dp, icono = { Icono(Iconos.Partitura, null, tamano = 18.dp) })
+                Tecla(when (pieza.instr) { Instrumento.Guitarra, Instrumento.Bajo -> "Tablatura"; else -> "Partitura" }, { motor?.pausar(); nav.ir(Pantalla.Partitura(id)) }, Modifier.marcaGuia(marcas, "partitura"), altura = 40.dp, icono = { Icono(Iconos.Partitura, null, tamano = 18.dp) })
                 Box(Modifier.width(8.dp))
-                Tecla("Video", { motor?.pausar(); nav.ir(Pantalla.Exportar(id)) }, altura = 40.dp, icono = { Icono(Iconos.Video, null, tamano = 18.dp) })
+                Tecla("Video", { motor?.pausar(); nav.ir(Pantalla.Exportar(id)) }, Modifier.marcaGuia(marcas, "video"), altura = 40.dp, icono = { Icono(Iconos.Video, null, tamano = 18.dp) })
                 Box(Modifier.width(8.dp))
                 Tecla("MIDI", { guardarMidi.launch("${pieza.titulo}.mid") }, altura = 40.dp, icono = { Icono(Iconos.Descargar, null, tamano = 18.dp) })
                 if (pieza.instr == Instrumento.Piano) {
                     Box(Modifier.width(8.dp))
-                    Tecla("Diseño", { diseno = !diseno }, altura = 40.dp, icono = { Icono(Iconos.Editar, null, tamano = 18.dp) })
+                    Tecla("Diseño", { diseno = !diseno }, Modifier.marcaGuia(marcas, "diseno"), altura = 40.dp, icono = { Icono(Iconos.Editar, null, tamano = 18.dp) })
                 }
             }
             Column(
@@ -168,15 +173,18 @@ fun PiezaPantalla(id: String, nav: Navegador) {
                     Tecla(
                         if (tocando) "Pausa" else "Tocar",
                         { if (tocando) motor?.pausar() else motor?.tocar() },
+                        Modifier.marcaGuia(marcas, "tocar"),
                         principal = true,
                         habilitada = motor != null,
                         altura = 44.dp,
                         icono = { Icono(if (tocando) Iconos.Pausa else Iconos.Tocar, null, color = C3.Carbon, tamano = 18.dp) },
                     )
                     Lcd("${formatoTiempo(tiempo)} / ${formatoTiempo(pieza.duracion)}", tamano = 13)
-                    BarraTiempo(tiempo, pieza.duracion, Modifier.weight(1f)) { motor?.buscar(it); tiempo = it }
-                    for (v in listOf(0.5, 0.75, 1.0)) {
-                        Chip("${(v * 100).toInt()}%", velocidad == v, { velocidad = v; motor?.velocidad = v })
+                    BarraTiempo(tiempo, pieza.duracion, Modifier.weight(1f).marcaGuia(marcas, "barra")) { motor?.buscar(it); tiempo = it }
+                    Row(Modifier.marcaGuia(marcas, "velocidad"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (v in listOf(0.5, 0.75, 1.0)) {
+                            Chip("${(v * 100).toInt()}%", velocidad == v, { velocidad = v; motor?.velocidad = v })
+                        }
                     }
                 }
             }
@@ -192,7 +200,19 @@ fun PiezaPantalla(id: String, nav: Navegador) {
                 alCerrar = { diseno = false },
             )
         }
+        GuiaPantalla("pieza", guiaPieza(pieza.instr), marcas)
     }
+}
+
+/** Guía de la pieza: solo habla de lo que ese instrumento tiene. */
+private fun guiaPieza(i: Instrumento) = buildList {
+    add(PasoGuia("tocar", "Tócala", "La pieza suena y las notas caen. Toca la pantalla para esconder los botones y verla completa."))
+    add(PasoGuia("barra", "Ir a un momento", "Toca la barra o arrástrala para saltar a otra parte."))
+    add(PasoGuia("velocidad", "Más lento", "Baja la velocidad para estudiar un pasaje difícil. El tono no cambia."))
+    if (i.cuerdas) add(PasoGuia("partitura", "La tablatura", "Se escribe sola, con cuerda y traste. Toca una nota para corregirla."))
+    else add(PasoGuia("partitura", "La partitura", "Se escribe sola. Toca una nota para corregirla y compártela con otras apps."))
+    add(PasoGuia("video", "Haz tu video", "Horizontal o vertical, listo para tus redes. Queda en la galería del celular."))
+    if (i == Instrumento.Piano) add(PasoGuia("diseno", "Dale tu estilo", "Cambia la forma de las notas y el color de cada mano. El video sale igual."))
 }
 
 /** Barra de tiempo: tocar o arrastrar para ir a ese punto. */
