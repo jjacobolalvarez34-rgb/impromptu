@@ -85,6 +85,11 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-018 · La barra de editar tapaba las notas vecinas en la partitura
+- **Qué pasaba:** al tocar una nota salía la barra siempre abajo. En una ventana de 1280 × 720 tapaba medio renglón: el siguiente toque caía en un botón de la barra y podía cambiar la nota anterior sin querer.
+- **Arreglo:** la barra se pone en el lado contrario a la nota tocada (`BarraEdicion.ubicar`) y no se mueve mientras se edita esa misma nota.
+- **Para no repetirlo:** `tests/e2e/editor-consuelo.spec.ts` toca todas las notas de los cinco primeros compases (solo corre donde está la pieza de Jacobo).
+
 ### BUG-017 · Un MIDI con swing o con rasgueo salía corrido un tiempo en la partitura
 - **Qué pasaba:** "Oh! Susanna" y el jazz empezaban con un silencio de negra que no existe, y el swing se escribía en corcheas rectas. Al ajustar la cuadrícula del archivo se añadía un pulso suelto al comienzo, y el swing se tomaba por una cuadrícula corrida. Un rasgueo abierto (60 ms) se partía en dos figuras o hacía desconfiar del tempo del archivo.
 - **Arreglo:** el corrimiento va hacia el lado más cercano y, si quedan notas antes, se añaden compases enteros (`alignPhase`); el swing no mueve nada; las notas de un rasgueo se escriben juntas (`acorde.ts`).

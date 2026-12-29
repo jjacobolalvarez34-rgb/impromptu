@@ -19,6 +19,7 @@ Una entrada por sesión, la más reciente arriba.
 - **Nube:** consultas automáticas cada 6 horas desde GitHub (ADR-020). Al probarlo, el proyecto `vqqivmrelxwuiajsjnrm` no contestaba: su dirección ni siquiera existe en el DNS, señal de que está pausado. Jacobo lo tiene que reanudar. La dirección `iechxbzrsedxxdjniduf` que pasó ese día está despierta, pero es de otro proyecto: no tiene la tabla `piezas`, y no se conectó.
 - **Actualizador:** ya existía en PC (al abrir y en el menú) y en el celular (al abrir y en Ajustes); los dos miran el último release de GitHub. Corregido en el celular: si GitHub respondía con un error, decía "Ya tienes la última versión".
 - **Celular:** guía, golpes de batería con silueta y compás, tempo y afinación del MIDI. Todas las pruebas de Kotlin en verde.
+- **Partitura (BUG-018):** la barra de editar tapaba las notas vecinas; ahora se pone en el lado contrario a la nota tocada (web, PC y celular).
 - **CI:** estaba en rojo desde el 2026-12-25 por el formato de un archivo y por una prueba que encontraba dos botones "arpegios" (guitarra y ukelele).
 
 ### 2026-12-28 · Panel por instrumento, golpes de batería, guía dentro de la app y repaso de partituras (sin verificar por Jacobo)

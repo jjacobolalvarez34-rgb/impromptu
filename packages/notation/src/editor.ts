@@ -358,13 +358,16 @@ export function hacerSeleccionable(
   return () => quitar.forEach((f) => f());
 }
 
+/** Dónde está en la hoja lo elegido. */
+const cssDe = (sel: Seleccion) =>
+  `[data-compas="${sel.compas}"][data-pentagrama="${sel.pentagrama}"][data-inicio="${sel.inicio}"]`;
+
 /** Marca en ámbar lo elegido (todas las cabezas de ese momento y pentagrama). */
 export function marcarSeleccion(contenedor: HTMLElement, sel: Seleccion | null): void {
   for (const el of contenedor.querySelectorAll('.impromptu-elegida'))
     el.classList.remove('impromptu-elegida');
   if (!sel) return;
-  const css = `[data-compas="${sel.compas}"][data-pentagrama="${sel.pentagrama}"][data-inicio="${sel.inicio}"]`;
-  for (const el of contenedor.querySelectorAll(css)) el.classList.add('impromptu-elegida');
+  for (const el of contenedor.querySelectorAll(cssDe(sel))) el.classList.add('impromptu-elegida');
 }
 
 /** Estilo de lo elegido y de la barra (se inyecta una vez). */
@@ -395,6 +398,8 @@ export function estilosEditor(): void {
 export class BarraEdicion {
   readonly el: HTMLDivElement;
   private sel: Seleccion | null = null;
+  /** Momento de la nota para la que se eligió el lado de la barra ("compás/inicio"). */
+  private lugar = '';
 
   constructor(
     contenedor: HTMLElement,
@@ -422,7 +427,10 @@ export class BarraEdicion {
   mostrar(sel: Seleccion | null): void {
     this.sel = sel;
     this.el.hidden = !sel;
-    if (!sel) return;
+    if (!sel) {
+      this.lugar = '';
+      return;
+    }
     this.el.replaceChildren();
     const boton = (texto: string, titulo: string, f: () => void, presionado?: boolean) => {
       const b = document.createElement('button');
@@ -499,6 +507,30 @@ export class BarraEdicion {
     if (this.deshacer) boton('↶', 'Deshacer (Ctrl+Z)', this.deshacer);
     if (this.rehacer) boton('↷', 'Rehacer (Ctrl+Y)', this.rehacer);
     boton('✕', 'Quitar la selección (Esc)', this.cerrar);
+    this.ubicar(sel);
+  }
+
+  /**
+   * La barra se pone en el lado contrario a la nota (arriba si se trabaja en la mitad de abajo): no
+   * tapa las notas vecinas, que son las que se tocan después. Al editar la misma nota no se mueve,
+   * para poder repetir el mismo botón.
+   */
+  private ubicar(sel: Seleccion): void {
+    const lugar = `${sel.compas}/${sel.inicio}`;
+    if (lugar === this.lugar) return;
+    this.lugar = lugar;
+    const nota = this.el.parentElement?.querySelector(cssDe(sel))?.getBoundingClientRect();
+    let vista = this.el.parentElement;
+    while (vista && !/auto|scroll/.test(getComputedStyle(vista).overflowY))
+      vista = vista.parentElement;
+    const caja = vista?.getBoundingClientRect();
+    const arriba = Math.max(0, caja?.top ?? 0);
+    const abajo = Math.min(window.innerHeight, caja?.bottom ?? window.innerHeight);
+    const haciaAbajo = !!nota && (nota.top + nota.bottom) / 2 > (arriba + abajo) / 2;
+    // Fija por debajo con casi todo el alto de margen: queda pegada arriba.
+    this.el.style.bottom = haciaAbajo
+      ? `${Math.max(12, Math.round(abajo - arriba - this.el.offsetHeight - 12))}px`
+      : '';
   }
 
   private teclas = (e: KeyboardEvent) => {
