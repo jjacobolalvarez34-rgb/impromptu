@@ -27,6 +27,7 @@ import {
 } from 'mediabunny';
 import { TAIL, fadeOut, frameCount, frameSize, frameTime } from './formats';
 import type { Aspect, FrameRate, Resolution } from './formats';
+import { crearRespiro } from './respiro';
 
 export interface ExportOptions {
   take: Take;
@@ -260,7 +261,9 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
     const total = frameCount(take.duration + entrada, fps);
     const frames = opts.video ? await videoFrames(opts.video, total, fps) : null;
     viz?.setCalibration(opts.video?.calibration ?? null);
+    const respiro = crearRespiro();
     for (let i = 0; i < total; i++) {
+      const pausa = await respiro();
       if (signal?.aborted) {
         await output.cancel();
         throw new ExportFailure('cancelled');
@@ -271,7 +274,7 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
       }
       dibujante.render(frameTime(i, fps) - entrada);
       await video.add(frameTime(i, fps), 1 / fps);
-      if (i % 15 === 0) opts.onProgress?.({ phase: 'video', value: i / total });
+      if (pausa || i % 15 === 0) opts.onProgress?.({ phase: 'video', value: i / total });
     }
     opts.onProgress?.({ phase: 'final', value: 1 });
     await output.finalize();

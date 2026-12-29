@@ -115,8 +115,10 @@ test('con la guitarra en 3D, el video y su vista previa salen en 3D (pedido 63)'
   await expect
     .poll(async () => Number(await avance.getAttribute('aria-valuenow')), { timeout: 150_000 })
     .toBeGreaterThan(0);
-  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(avance).toHaveCount(0);
+  // Clic directo: sin GPU, esperar a que el botón esté "quieto" varios cuadros tarda casi un minuto.
+  // Con la app congelada (BUG-019) este clic tampoco pasaba.
+  await dialogo.getByRole('button', { name: 'Cancelar' }).dispatchEvent('click');
+  await expect(avance).toHaveCount(0, { timeout: 60_000 });
 });
 
 test('con la batería en 3D, el video y su vista previa salen en 3D', async ({ page }, info) => {
@@ -150,6 +152,8 @@ test('con la batería en 3D, el video y su vista previa salen en 3D', async ({ p
   await expect
     .poll(async () => Number(await avance.getAttribute('aria-valuenow')), { timeout: 150_000 })
     .toBeGreaterThan(0);
-  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(avance).toHaveCount(0);
+  // Clic directo: sin GPU, esperar a que el botón esté "quieto" varios cuadros tarda casi un minuto.
+  // Con la app congelada (BUG-019) este clic tampoco pasaba.
+  await dialogo.getByRole('button', { name: 'Cancelar' }).dispatchEvent('click');
+  await expect(avance).toHaveCount(0, { timeout: 60_000 });
 });

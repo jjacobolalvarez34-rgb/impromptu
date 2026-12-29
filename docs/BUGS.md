@@ -85,6 +85,11 @@
 - Causa: la hoja le pasaba la afinación de la guitarra también al bajo; la nota más grave del bajo no cabe en una guitarra.
 - Arreglo y prueba: el bajo usa su afinación (4 cuerdas); prueba `bajo: tablatura de 4 cuerdas…` en `packages/notation/src/instrumentos.test.ts`. Verificado con captura (`test-results/capturas/tab-bajo.png`).
 
+### BUG-019 · La app se congelaba al exportar un video sin una buena tarjeta gráfica
+- **Qué pasaba:** el bucle que dibuja los cuadros nunca soltaba la ventana. En un equipo sin GPU, con la batería en 3D, "Cancelar" no respondía en más de un minuto. Lo mostró el CI, que dibuja sin GPU: la prueba se colgaba y agotaba los 20 minutos.
+- **Arreglo:** `packages/export/src/respiro.ts` suelta la ventana cada 100 ms en los dos exportadores (video y partitura) y actualiza el avance. Usa `MessageChannel`, no `setTimeout`: el navegador frena los temporizadores con la ventana tapada.
+- **Para no repetirlo:** `respiro.test.ts`, y las dos pruebas de `exportar.spec.ts` que cancelan un video en 3D.
+
 ### BUG-018 · La barra de editar tapaba las notas vecinas en la partitura
 - **Qué pasaba:** al tocar una nota salía la barra siempre abajo. En una ventana de 1280 × 720 tapaba medio renglón: el siguiente toque caía en un botón de la barra y podía cambiar la nota anterior sin querer.
 - **Arreglo:** la barra se pone en el lado contrario a la nota tocada (`BarraEdicion.ubicar`) y no se mueve mientras se edita esa misma nota.

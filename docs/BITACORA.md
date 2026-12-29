@@ -20,6 +20,7 @@ Una entrada por sesión, la más reciente arriba.
 - **Actualizador:** ya existía en PC (al abrir y en el menú) y en el celular (al abrir y en Ajustes); los dos miran el último release de GitHub. Corregido en el celular: si GitHub respondía con un error, decía "Ya tienes la última versión".
 - **Celular:** guía, golpes de batería con silueta y compás, tempo y afinación del MIDI. Todas las pruebas de Kotlin en verde.
 - **Partitura (BUG-018):** la barra de editar tapaba las notas vecinas; ahora se pone en el lado contrario a la nota tocada (web, PC y celular).
+- **Exportar (BUG-019):** sin una buena tarjeta gráfica, la app se congelaba al dibujar el video y no dejaba cancelar. Medido sin GPU con la batería en 3D: antes, más de 75 s sin responder; ahora cancela un segundo después del clic.
 - **CI:** estaba en rojo desde el 2026-12-25 por el formato de un archivo y por una prueba que encontraba dos botones "arpegios" (guitarra y ukelele).
 
 ### 2026-12-28 · Panel por instrumento, golpes de batería, guía dentro de la app y repaso de partituras (sin verificar por Jacobo)
