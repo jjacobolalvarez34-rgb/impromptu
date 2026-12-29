@@ -25,3 +25,16 @@ export function crearRespiro(cada = 100, ahora = () => performance.now()): () =>
     return true;
   };
 }
+
+/**
+ * Avisos de avance que se callan al cancelar. Un aviso que llegaba justo después de "Cancelar"
+ * volvía a poner la ventana en "Dibujando cuadros", y ahí se quedaba (BUG-019).
+ */
+export function avisosHastaCancelar<T>(
+  avisar: ((avance: T) => void) | undefined,
+  signal: AbortSignal | undefined,
+): (avance: T) => void {
+  return (avance) => {
+    if (!signal?.aborted) avisar?.(avance);
+  };
+}

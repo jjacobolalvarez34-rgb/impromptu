@@ -13,7 +13,7 @@ import { ExportFailure, chooseFormat, renderPianoAudio } from './export';
 import type { ExportProgress, ExportResult } from './export';
 import { FADE_OUT, TAIL, frameCount, frameSize, frameTime } from './formats';
 import type { Aspect, FrameRate, Resolution } from './formats';
-import { crearRespiro } from './respiro';
+import { avisosHastaCancelar, crearRespiro } from './respiro';
 
 /**
  * Video de la partitura (fase 10, pedido de Jacobo): la hoja con la línea ámbar avanzando al
@@ -45,15 +45,16 @@ export async function exportarVideoPartitura(o: VideoPartituraOpciones): Promise
   const { width, height } = frameSize(o.aspect, o.resolution);
   const formato = await chooseFormat(width, height);
   if (!formato) throw new ExportFailure('unsupported');
+  const avisar = avisosHastaCancelar(o.onProgress, o.signal);
   const revisar = () => {
     if (o.signal?.aborted) throw new ExportFailure('cancelled');
   };
 
-  o.onProgress?.({ phase: 'audio', value: 0 });
+  avisar({ phase: 'audio', value: 0 });
   const audio = await renderPianoAudio(
     o.take,
     o.piano ?? null,
-    (value) => o.onProgress?.({ phase: 'audio', value }),
+    (value) => avisar({ phase: 'audio', value }),
     o.signal,
     o.sintes ?? null,
   );
@@ -126,9 +127,9 @@ export async function exportarVideoPartitura(o: VideoPartituraOpciones): Promise
       ctx.fillRect(0, 0, width, height);
     }
     await video.add(t, 1 / o.fps);
-    if (pausa || i % 15 === 0) o.onProgress?.({ phase: 'video', value: i / total });
+    if (pausa || i % 15 === 0) avisar({ phase: 'video', value: i / total });
   }
-  o.onProgress?.({ phase: 'final', value: 1 });
+  avisar({ phase: 'final', value: 1 });
   await salida.finalize();
   const buffer = salida.target.buffer;
   if (!buffer) throw new Error('El archivo quedó vacío');

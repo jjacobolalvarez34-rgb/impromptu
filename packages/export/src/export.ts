@@ -27,7 +27,7 @@ import {
 } from 'mediabunny';
 import { TAIL, fadeOut, frameCount, frameSize, frameTime } from './formats';
 import type { Aspect, FrameRate, Resolution } from './formats';
-import { crearRespiro } from './respiro';
+import { avisosHastaCancelar, crearRespiro } from './respiro';
 
 export interface ExportOptions {
   take: Take;
@@ -187,6 +187,7 @@ export async function chooseFormat(width: number, height: number) {
  */
 export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
   const { take, fps, signal } = opts;
+  const avisar = avisosHastaCancelar(opts.onProgress, signal);
   const { width, height } = frameSize(opts.aspect, opts.resolution);
   const format = await chooseFormat(width, height);
   if (!format) throw new ExportFailure('unsupported');
@@ -197,18 +198,18 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
   // 1. Audio: el piano se toca en un OfflineAudioContext, más rápido que el tiempo real.
   let audio: AudioBuffer | null = null;
   if (opts.ownAudio) {
-    opts.onProgress?.({ phase: 'audio', value: 0 });
+    avisar({ phase: 'audio', value: 0 });
     audio = await renderOwnAudio(take, opts.ownAudio.buffer, opts.ownAudio.offset);
     check();
   } else if (
     opts.sonido !== false &&
     (opts.piano?.loaded || take.tracks.some((t) => t.instrument !== 'piano' && t.notes.length > 0))
   ) {
-    opts.onProgress?.({ phase: 'audio', value: 0 });
+    avisar({ phase: 'audio', value: 0 });
     audio = await renderPianoAudio(
       take,
       opts.piano ?? null,
-      (value) => opts.onProgress?.({ phase: 'audio', value }),
+      (value) => avisar({ phase: 'audio', value }),
       signal,
       opts.sintes ?? null,
     );
@@ -274,9 +275,9 @@ export async function exportVideo(opts: ExportOptions): Promise<ExportResult> {
       }
       dibujante.render(frameTime(i, fps) - entrada);
       await video.add(frameTime(i, fps), 1 / fps);
-      if (pausa || i % 15 === 0) opts.onProgress?.({ phase: 'video', value: i / total });
+      if (pausa || i % 15 === 0) avisar({ phase: 'video', value: i / total });
     }
-    opts.onProgress?.({ phase: 'final', value: 1 });
+    avisar({ phase: 'final', value: 1 });
     await output.finalize();
     const buffer = output.target.buffer;
     if (!buffer) throw new Error('El archivo quedó vacío');

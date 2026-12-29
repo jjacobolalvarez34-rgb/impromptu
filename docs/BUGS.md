@@ -88,6 +88,7 @@
 ### BUG-019 · La app se congelaba al exportar un video sin una buena tarjeta gráfica
 - **Qué pasaba:** el bucle que dibuja los cuadros nunca soltaba la ventana. En un equipo sin GPU, con la batería en 3D, "Cancelar" no respondía en más de un minuto. Lo mostró el CI, que dibuja sin GPU: la prueba se colgaba y agotaba los 20 minutos.
 - **Arreglo:** `packages/export/src/respiro.ts` suelta la ventana cada 100 ms en los dos exportadores (video y partitura) y actualiza el avance. Usa `MessageChannel`, no `setTimeout`: el navegador frena los temporizadores con la ventana tapada.
+- **Segunda parte:** al cancelar, un aviso de avance que llegaba tarde volvía a poner la ventana en "Dibujando cuadros" y ahí se quedaba. Los avisos se callan al cancelar (`avisosHastaCancelar`).
 - **Para no repetirlo:** `respiro.test.ts`, y las dos pruebas de `exportar.spec.ts` que cancelan un video en 3D.
 
 ### BUG-018 · La barra de editar tapaba las notas vecinas en la partitura

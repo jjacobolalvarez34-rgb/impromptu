@@ -21,7 +21,9 @@ Una entrada por sesión, la más reciente arriba.
 - **Celular:** guía, golpes de batería con silueta y compás, tempo y afinación del MIDI. Todas las pruebas de Kotlin en verde.
 - **Partitura (BUG-018):** la barra de editar tapaba las notas vecinas; ahora se pone en el lado contrario a la nota tocada (web, PC y celular).
 - **Exportar (BUG-019):** sin una buena tarjeta gráfica, la app se congelaba al dibujar el video y no dejaba cancelar. Medido sin GPU con la batería en 3D: antes, más de 75 s sin responder; ahora cancela un segundo después del clic.
-- **CI:** estaba en rojo desde el 2026-12-25 por el formato de un archivo y por una prueba que encontraba dos botones "arpegios" (guitarra y ukelele).
+- **Compilada la 0.3.0** (sin instalar ni probar todavía en un equipo): `apps/desktop/release/Impromptu-0.3.0-instalador.exe` (338 MB) y `apps/mobile/release/Impromptu-0.3.0.apk` (116 MB, misma firma que la 0.2.0 y `versionCode` 3). Falta publicar el release `v0.3.0` en GitHub: hasta entonces el actualizador no la ofrece.
+- Pruebas: Kotlin completo en verde; en el navegador (escritorio), partituras, guía, selección, piano, exportar, guitarra, bajo, batería, ukelele, grabar y convertir audio. No se corrió `separar.spec.ts` (usa un puerto ajeno y descargas).
+- **CI:** además, una prueba dependía de "Consuelo", que no está en el repositorio, y el video 3D sin GPU agotaba los 20 minutos (ahora 35). Estaba en rojo desde el 2026-12-25 por el formato de un archivo y por una prueba que encontraba dos botones "arpegios" (guitarra y ukelele).
 
 ### 2026-12-28 · Panel por instrumento, golpes de batería, guía dentro de la app y repaso de partituras (sin verificar por Jacobo)
 - Pedidos: "es el mismo panel para todos los instrumentos"; "las notas de la batería brillan mucho y se ven muy genéricas"; "en las apps puedes hacer un tutorial guiado"; "échale una revisada a las partituras de todo".

@@ -44,6 +44,17 @@ test('el menú solo muestra lo que sirve en 3D y recuerda lo abierto', async ({ 
   await expect(page.getByRole('radiogroup', { name: 'Estilo de las notas' })).toBeVisible();
 });
 
+/** Tres notas de piano: la prueba no depende de las piezas de Jacobo, que no están en el repositorio. */
+function midiPiano(): Buffer {
+  const events: number[] = [0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, 0x00, 0xc0, 0x00];
+  for (const pitch of [60, 64, 67]) events.push(0x00, 0x90, pitch, 90, 0x83, 0x60, 0x80, pitch, 0);
+  events.push(0x00, 0xff, 0x2f, 0x00);
+  const header = Buffer.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xe0]);
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(events.length);
+  return Buffer.concat([header, Buffer.from('MTrk'), len, Buffer.from(events)]);
+}
+
 test('cada instrumento muestra solo lo suyo, también con una pieza abierta (BUG-015)', async ({
   page,
 }, info) => {
@@ -60,7 +71,7 @@ test('cada instrumento muestra solo lo suyo, también con una pieza abierta (BUG
   // Abrir una pieza de piano pasa el selector a Piano, no lo deja en Guitarra.
   await page
     .locator('input[accept=".mid,.midi,audio/midi"]')
-    .setInputFiles('fixtures/jacobo/consuelo.mid');
+    .setInputFiles({ name: 'tres-notas.mid', mimeType: 'audio/midi', buffer: midiPiano() });
   await expect(page.getByRole('button', { name: /^Instrumento: Piano/ })).toBeVisible();
   await expect(manos).toBeVisible();
 
@@ -75,7 +86,7 @@ test('cada instrumento muestra solo lo suyo, también con una pieza abierta (BUG
   // Al volver al piano sigue ahí lo que estaba abierto.
   await elegir(/^Instrumento: Batería/, /Piano/);
   await expect(manos).toBeVisible();
-  await expect(page.getByText(/consuelo/i).first()).toBeVisible();
+  await expect(page.getByText(/tres-notas/i).first()).toBeVisible();
 });
 
 test('la pantalla principal abre el estudio con guitarra', async ({ page }) => {
