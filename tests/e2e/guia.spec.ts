@@ -11,6 +11,8 @@ test('la guía se ofrece la primera vez, recorre todo y no vuelve a salir', asyn
   page,
 }, info) => {
   test.skip(info.project.name === 'celular', 'La guía completa es la del estudio de escritorio');
+  // Doce pasos con capturas y una recarga: en un equipo lento pasa de los 60 s por omisión.
+  test.setTimeout(180_000);
   await page.goto('/estudio?instrumento=piano');
   const oferta = page.getByRole('region', { name: 'Guía del estudio' });
   await oferta.getByRole('button', { name: 'Ver la guía' }).click();
