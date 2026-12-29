@@ -6,7 +6,7 @@ test('arrastrar sobre el visualizador selecciona varias notas y las transpone ju
   test.skip(info.project.name === 'celular', 'El editor está en el estudio de escritorio');
   test.setTimeout(180_000);
   await page.goto('/estudio');
-  await page.getByRole('button', { name: /arpegios/ }).click();
+  await page.getByRole('button', { name: 'arpegios Guitarra' }).click();
   const lienzo = page.locator('canvas').first();
   await expect(lienzo).toBeVisible();
   await page.waitForTimeout(800);

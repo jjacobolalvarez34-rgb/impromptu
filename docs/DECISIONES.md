@@ -265,7 +265,7 @@ Formato: contexto → decisión → consecuencias. Para agregar una, copia la pl
 - **Consecuencias:**
   - Excepción a "sin servidores": la nube es opcional; sin cuenta todo sigue funcionando en el equipo como antes.
   - El plan gratis de Supabase manda pocos correos por hora con su servidor de correo; para abrirlo al público hay que poner un SMTP propio (P26).
-  - Si el proyecto pasa una semana sin uso, Supabase lo pausa en el plan gratis.
+  - Si el proyecto pasa una semana casi sin consultas, Supabase lo pausa en el plan gratis (pasó a finales de diciembre de 2026). Desde 2026-12-29, `.github/workflows/despertar-nube.yml` corre `scripts/despertar-nube.mjs` cada 6 horas: tres consultas reales a la base de datos con la clave pública. No es una garantía (Supabase no publica el umbral exacto) y **no reanuda un proyecto ya pausado**: eso se hace a mano en su panel ("Resume project"). Si la base no contesta, el flujo falla y GitHub manda un correo. GitHub apaga los horarios tras 60 días sin cambios en el repositorio.
 
 ### ADR-021 · Los ajustes de los instrumentos 3D viven en `VisualSettings.show` (2026-12-25)
 - **Contexto:** la afinación estaba en el estudio, fuera de los ajustes visuales, y solo la leía la partitura: ni la vista ni el video se enteraban. Ahora se suman el kit de batería y los colores de la guitarra.

@@ -1,0 +1,20 @@
+name: Despertar la nube
+
+# Supabase pausa los proyectos gratis sin uso en una semana. Unas consultas cada 6 horas lo evitan.
+# Si falla (proyecto pausado o sin red), GitHub manda un correo: hay que reanudarlo a mano en
+# supabase.com. Ojo: GitHub apaga los horarios si el repositorio pasa 60 días sin cambios.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/despertar-nube.mjs
